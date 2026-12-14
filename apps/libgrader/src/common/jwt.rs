@@ -2,7 +2,7 @@ use axum::{
     extract::Request,
     http::header,
     middleware::Next,
-    response::{IntoResponse, Redirect, Response},
+    response::{Redirect, Response},
 };
 
 use chrono::{Duration, Utc};
@@ -117,15 +117,14 @@ pub fn make_jwt_token(user_id: &uuid::Uuid, user_role: UserRole) -> Result<Strin
 
 /// Middleware to validate JWT tokens.
 /// If the token is valid, the request proceeds; otherwise, a 401 Unauthorized is returned.
-pub async fn jwt_auth<B>(mut req: Request<B>, next: Next) -> Result<Response, Response>
+pub async fn jwt_auth<B>(mut req: Request<B>, next: Next) -> Result<Response, AppError>
 where
     B: Send + Into<axum::body::Body>,
 {
-    let token = extract_token_from_headers(req.headers())
-        .ok_or_else(|| AppError::InvalidToken.into_response())?;
+    let token = extract_token_from_headers(req.headers()).ok_or(AppError::InvalidToken)?;
 
     // Validate and decode the token.
-    let claims = decode_token(token).map_err(|_| AppError::InvalidToken.into_response())?;
+    let claims = decode_token(token).map_err(|_| AppError::InvalidToken)?;
 
     // Insert the decoded claims into the request extensions.
     req.extensions_mut().insert(claims);
@@ -133,34 +132,34 @@ where
 }
 
 /// Middleware to enforce web UI access by role.
-pub async fn require_ui_access<B>(req: Request<B>, next: Next) -> Result<Response, Response>
+pub async fn require_ui_access<B>(req: Request<B>, next: Next) -> Result<Response, AppError>
 where
     B: Send + Into<axum::body::Body>,
 {
     let claims = req
         .extensions()
         .get::<Claims>()
-        .ok_or_else(|| AppError::InvalidToken.into_response())?;
+        .ok_or(AppError::InvalidToken)?;
 
     if !can_access_ui(&claims.user_role) {
-        return Err(AppError::Forbidden.into_response());
+        return Err(AppError::Forbidden);
     }
 
     Ok(next.run(req.map(Into::into)).await)
 }
 
 /// Middleware to enforce admin-only UI routes.
-pub async fn require_admin_access<B>(req: Request<B>, next: Next) -> Result<Response, Response>
+pub async fn require_admin_access<B>(req: Request<B>, next: Next) -> Result<Response, AppError>
 where
     B: Send + Into<axum::body::Body>,
 {
     let claims = req
         .extensions()
         .get::<Claims>()
-        .ok_or_else(|| AppError::InvalidToken.into_response())?;
+        .ok_or(AppError::InvalidToken)?;
 
     if !matches!(claims.user_role, UserRole::Admin) {
-        return Err(AppError::Forbidden.into_response());
+        return Err(AppError::Forbidden);
     }
 
     Ok(next.run(req.map(Into::into)).await)
@@ -171,17 +170,17 @@ where
 pub async fn require_instructor_ui_access<B>(
     req: Request<B>,
     next: Next,
-) -> Result<Response, Response>
+) -> Result<Response, AppError>
 where
     B: Send + Into<axum::body::Body>,
 {
     let claims = req
         .extensions()
         .get::<Claims>()
-        .ok_or_else(|| AppError::InvalidToken.into_response())?;
+        .ok_or(AppError::InvalidToken)?;
 
     if !can_access_instructor_ui(&claims.user_role) {
-        return Err(AppError::Forbidden.into_response());
+        return Err(AppError::Forbidden);
     }
 
     Ok(next.run(req.map(Into::into)).await)
@@ -189,17 +188,17 @@ where
 
 /// Middleware to enforce student-area UI access.
 /// Allows only student role.
-pub async fn require_student_ui_access<B>(req: Request<B>, next: Next) -> Result<Response, Response>
+pub async fn require_student_ui_access<B>(req: Request<B>, next: Next) -> Result<Response, AppError>
 where
     B: Send + Into<axum::body::Body>,
 {
     let claims = req
         .extensions()
         .get::<Claims>()
-        .ok_or_else(|| AppError::InvalidToken.into_response())?;
+        .ok_or(AppError::InvalidToken)?;
 
     if !matches!(claims.user_role, UserRole::Student) {
-        return Err(AppError::Forbidden.into_response());
+        return Err(AppError::Forbidden);
     }
 
     Ok(next.run(req.map(Into::into)).await)
@@ -220,14 +219,14 @@ pub fn can_access_instructor_ui(role: &UserRole) -> bool {
 /// Middleware to validate JWT for browser UI routes.
 /// Reads bearer token from Authorization header or `auth_token` cookie.
 /// Redirects to `/ui/login` when token is missing/invalid.
-pub async fn jwt_auth_web<B>(mut req: Request<B>, next: Next) -> Result<Response, Response>
+pub async fn jwt_auth_web<B>(mut req: Request<B>, next: Next) -> Result<Response, Redirect>
 where
     B: Send + Into<axum::body::Body>,
 {
-    let token = extract_token_from_headers(req.headers())
-        .ok_or_else(|| Redirect::to("/ui/login").into_response())?;
+    let token =
+        extract_token_from_headers(req.headers()).ok_or_else(|| Redirect::to("/ui/login"))?;
 
-    let claims = decode_token(token).map_err(|_| Redirect::to("/ui/login").into_response())?;
+    let claims = decode_token(token).map_err(|_| Redirect::to("/ui/login"))?;
 
     req.extensions_mut().insert(claims);
     Ok(next.run(req.map(Into::into)).await)

@@ -243,6 +243,13 @@ pub async fn student_assignment_detail_page(
     )
     .await?;
 
+    let grading_results = assignment_service
+        .grading_results(assignment_id, claims.sub, false)
+        .await?;
+    let grading_enabled = assignment_service
+        .grading_config(assignment_id)
+        .await?
+        .is_some_and(|config| config.enabled);
     let html = render_template(
         "assignments/student_detail.html",
         context! {
@@ -250,6 +257,8 @@ pub async fn student_assignment_detail_page(
             class => class,
             assignment => assignment,
             submission_files => submission_files,
+            grading_results => grading_results,
+            grading_enabled => grading_enabled,
             submitted => query.submitted.as_deref() == Some("1"),
             error => "",
             authenticity_token => token.authenticity_token().unwrap_or_default(),
@@ -287,6 +296,12 @@ pub async fn submit_student_assignment(
     )
     .await?;
 
+    let grading_config = deps
+        .assignment_service
+        .grading_config(assignment_id)
+        .await?;
+    let grading_enabled = grading_config.as_ref().is_some_and(|config| config.enabled);
+
     let mut attachments = files.remove("attachments").unwrap_or_default();
     let code_submission = fields
         .get("code_submission")
@@ -310,8 +325,9 @@ pub async fn submit_student_assignment(
                 class => class,
                 assignment => assignment,
                 submission_files => submission_files,
+                grading_enabled => grading_enabled,
                 submitted => false,
-                error => "Add code in the textarea or attach at least one file before submitting.",
+                error => if grading_enabled { "Attach your Python files before submitting." } else { "Add code in the textarea or attach at least one file before submitting." },
                 authenticity_token => token.authenticity_token().unwrap_or_default(),
             },
         )?;
@@ -329,6 +345,7 @@ pub async fn submit_student_assignment(
                 class => class,
                 assignment => assignment,
                 submission_files => submission_files,
+                grading_enabled => grading_enabled,
                 submitted => false,
                 error => "This assignment is closed. The hard cutoff deadline has passed.",
                 authenticity_token => token.authenticity_token().unwrap_or_default(),
@@ -337,6 +354,13 @@ pub async fn submit_student_assignment(
         return Ok((StatusCode::BAD_REQUEST, token, Html(html)).into_response());
     }
 
+    if let Some(config) = grading_config
+        && config.enabled
+    {
+        config.suite.validate_files(&attachments)?;
+    }
+
+    let mut file_ids = Vec::with_capacity(attachments.len());
     for file in attachments {
         let uploaded = deps
             .file_service
@@ -347,10 +371,11 @@ pub async fn submit_student_assignment(
             })
             .await?;
 
-        deps.assignment_service
-            .attach_file(assignment_id, uploaded.id, claims.sub)
-            .await?;
+        file_ids.push(uploaded.id);
     }
+    deps.assignment_service
+        .submit_files(assignment_id, claims.sub, &file_ids, false)
+        .await?;
 
     Ok((
         StatusCode::SEE_OTHER,

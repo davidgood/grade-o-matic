@@ -1,4 +1,7 @@
+use crate::grading::instructor_setup::RepositorySetup;
+use crate::grading::{GradingConfig, GradingResult, PythonSuite};
 use async_trait::async_trait;
+use sqlx::types::Json;
 
 use crate::domains::assignments::domain::{
     model::{
@@ -166,7 +169,8 @@ const LIST_STUDENT_SUBMISSION_HISTORY_QUERY: &str = r#"
     INNER JOIN uploaded_files uf ON uf.id = aa.file_id
     LEFT JOIN grading_jobs gj
         ON gj.assignment_id = aa.assignment_id
-       AND gj.file_id = aa.file_id
+       AND gj.submitted_by = $2
+       AND (gj.file_id = aa.file_id OR aa.file_id = ANY(gj.submission_file_ids))
     WHERE aa.assignment_id = $1
       AND aa.created_by = $2
     ORDER BY aa.created_at DESC, uf.origin_file_name ASC
@@ -388,29 +392,187 @@ impl AssignmentRepositoryTrait for AssignmentRepository {
         .execute(&self.pool)
         .await?;
 
-        let enqueue_result = sqlx::query(
-            r#"
-                INSERT INTO grading_jobs (assignment_id, file_id, submitted_by, status)
-                VALUES ($1, $2, $3, 'queued')
-                ON CONFLICT (assignment_id, file_id) DO NOTHING
-            "#,
-        )
-        .bind(assignment_id)
-        .bind(file_id)
-        .bind(created_by)
-        .execute(&self.pool)
-        .await;
+        Ok(())
+    }
 
-        if let Err(err) = enqueue_result {
-            if let sqlx::Error::Database(db_err) = &err
-                && db_err.code().as_deref() == Some("42P01")
-            {
-                tracing::warn!("grading_jobs table missing; skipping enqueue");
-            } else {
-                return Err(err);
-            }
+    async fn class_docker_image(&self, class_id: Uuid) -> Result<Option<String>, Error> {
+        sqlx::query_scalar("SELECT image FROM class_docker_defaults WHERE class_id = $1")
+            .bind(class_id)
+            .fetch_optional(&self.pool)
+            .await
+    }
+
+    async fn save_class_docker_image(
+        &self,
+        class_id: Uuid,
+        image: Option<String>,
+    ) -> Result<(), Error> {
+        if let Some(image) = image {
+            sqlx::query(
+                "INSERT INTO class_docker_defaults (class_id, image) VALUES ($1, $2)
+                         ON CONFLICT (class_id) DO UPDATE SET image = EXCLUDED.image",
+            )
+            .bind(class_id)
+            .bind(image)
+            .execute(&self.pool)
+            .await?;
+        } else {
+            sqlx::query("DELETE FROM class_docker_defaults WHERE class_id = $1")
+                .bind(class_id)
+                .execute(&self.pool)
+                .await?;
         }
         Ok(())
+    }
+
+    async fn repository_setup(
+        &self,
+        assignment_id: Uuid,
+    ) -> Result<Option<RepositorySetup>, Error> {
+        sqlx::query_as(
+            "SELECT github_repository, commit_sha, docker_image, test_target, file_mappings, verified_at
+                        FROM assignment_repository_setups WHERE assignment_id = $1",
+        )
+        .bind(assignment_id)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    async fn save_repository_setup(
+        &self,
+        assignment_id: Uuid,
+        setup: RepositorySetup,
+    ) -> Result<(), Error> {
+        sqlx::query("INSERT INTO assignment_repository_setups
+                        (assignment_id, github_repository, commit_sha, docker_image, test_target, file_mappings, verified_at)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7)
+                     ON CONFLICT (assignment_id) DO UPDATE SET github_repository = EXCLUDED.github_repository,
+                         commit_sha = EXCLUDED.commit_sha, docker_image = EXCLUDED.docker_image,
+                         test_target = EXCLUDED.test_target, file_mappings = EXCLUDED.file_mappings,
+                         verified_at = EXCLUDED.verified_at")
+            .bind(assignment_id)
+            .bind(setup.github_repository)
+            .bind(setup.commit_sha)
+            .bind(setup.docker_image)
+            .bind(setup.test_target)
+            .bind(setup.file_mappings)
+            .bind(setup.verified_at)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    async fn grading_config(&self, assignment_id: Uuid) -> Result<Option<GradingConfig>, Error> {
+        sqlx::query_as(
+            "SELECT suite, enabled FROM assignment_grading_configs WHERE assignment_id = $1",
+        )
+        .bind(assignment_id)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    async fn save_grading_suite(
+        &self,
+        assignment_id: Uuid,
+        suite: PythonSuite,
+    ) -> Result<(), Error> {
+        sqlx::query(
+            "INSERT INTO assignment_grading_configs (assignment_id, suite) VALUES ($1, $2)
+             ON CONFLICT (assignment_id) DO UPDATE SET suite = EXCLUDED.suite, enabled = false, runtime_image = NULL
+             WHERE assignment_grading_configs.suite IS DISTINCT FROM EXCLUDED.suite",
+        )
+        .bind(assignment_id)
+        .bind(Json(suite))
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    async fn set_grading_enabled(&self, assignment_id: Uuid, enabled: bool) -> Result<bool, Error> {
+        if !enabled {
+            let result = sqlx::query(
+                "UPDATE assignment_grading_configs SET enabled = false, runtime_image = NULL WHERE assignment_id = $1",
+            )
+            .bind(assignment_id)
+            .execute(&self.pool)
+            .await?;
+            return Ok(result.rows_affected() > 0);
+        }
+        let result = sqlx::query(
+            "UPDATE assignment_grading_configs AS config
+             SET enabled = true, runtime_image = reference.runtime_image
+             FROM (SELECT suite, runtime_image FROM grading_jobs
+                   WHERE assignment_id = $1 AND reference_run AND status = 'completed'
+                     AND all_tests_passed AND runtime_image IS NOT NULL
+                     AND suite = (SELECT suite FROM assignment_grading_configs WHERE assignment_id = $1)
+                   ORDER BY completed_at DESC, id DESC LIMIT 1) AS reference
+             WHERE config.assignment_id = $1 AND config.suite = reference.suite",
+        )
+        .bind(assignment_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    async fn grading_results(
+        &self,
+        assignment_id: Uuid,
+        student_id: Uuid,
+        reference_run: bool,
+    ) -> Result<Vec<GradingResult>, Error> {
+        sqlx::query_as(
+            "SELECT job.created_at AS submitted_at, job.status, job.result_summary,
+                    ARRAY(SELECT file.origin_file_name FROM uploaded_files AS file
+                          WHERE file.id = ANY(job.submission_file_ids)
+                          ORDER BY file.origin_file_name) AS filenames
+             FROM grading_jobs AS job WHERE assignment_id = $1 AND suite IS NOT NULL
+               AND reference_run = $3 AND ($3 OR submitted_by = $2)
+             ORDER BY created_at DESC, id DESC",
+        )
+        .bind(assignment_id)
+        .bind(student_id)
+        .bind(reference_run)
+        .fetch_all(&self.pool)
+        .await
+    }
+
+    async fn submit_files(
+        &self,
+        assignment_id: Uuid,
+        submitter: Uuid,
+        file_ids: &[Uuid],
+        reference_run: bool,
+    ) -> Result<(), Error> {
+        let Some(first_file) = file_ids.first() else {
+            return Ok(());
+        };
+        let mut transaction = self.pool.begin().await?;
+        if !reference_run {
+            sqlx::query(
+                "INSERT INTO assignment_attachments (assignment_id, file_id, created_by)
+                 SELECT $1, file_id, $2 FROM unnest($3::uuid[]) AS file_id
+                 ON CONFLICT (assignment_id, file_id) DO NOTHING",
+            )
+            .bind(assignment_id)
+            .bind(submitter)
+            .bind(file_ids)
+            .execute(&mut *transaction)
+            .await?;
+        }
+        sqlx::query(
+            "INSERT INTO grading_jobs (assignment_id, file_id, submitted_by, suite, submission_file_ids, reference_run, runtime_image)
+             SELECT $1, $2, $3, suite, $4, $5, CASE WHEN $5 THEN NULL ELSE runtime_image END FROM assignment_grading_configs
+             WHERE assignment_id = $1 AND (enabled OR $5)
+             ON CONFLICT (assignment_id, file_id) DO NOTHING",
+        )
+        .bind(assignment_id)
+        .bind(first_file)
+        .bind(submitter)
+        .bind(file_ids)
+        .bind(reference_run)
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await
     }
 
     async fn remove_attachment(&self, assignment_id: Uuid, file_id: Uuid) -> Result<bool, Error> {

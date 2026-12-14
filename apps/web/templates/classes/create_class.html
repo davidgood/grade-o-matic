@@ -45,5 +45,18 @@
             </a>
         </div>
     </form>
+    {% if class %}
+    <section id="docker-default" class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
+        <h2 class="text-xl font-semibold">Default Docker image</h2>
+        <form method="post" action="/ui/instructors/classes/{{ class.id }}/docker-default" class="mt-3 space-y-3">
+            <input type="hidden" name="authenticity_token" value="{{ authenticity_token }}">
+            <label for="class-docker-image" class="block text-sm font-medium">Docker image for assignments in this class</label>
+            <input id="class-docker-image" name="image" value="{{ class_docker_image or '' }}"
+                   placeholder="mcr.microsoft.com/dotnet/sdk:11.0" maxlength="255" class="auth-input">
+            <p class="text-sm text-slate-600">Assignments can override this image. Leave blank to clear the class default.</p>
+            <button type="submit" class="btn-primary">Save Docker default</button>
+        </form>
+    </section>
+    {% endif %}
 </section>
 {% endblock %}

@@ -20,6 +20,8 @@ minijinja.workspace = true
 once_cell.workspace = true
 rand.workspace = true
 regex.workspace = true
+reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls"] }
+
 serde.workspace = true
 serde_json.workspace = true
 simple_dto_mapper_derive.workspace = true

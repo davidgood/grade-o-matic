@@ -1,227 +1,197 @@
+use anyhow::{Context, Result, ensure};
 use libgrader::common::config::Config;
-use libgrader::grading::sandbox::{
-    SandboxExecutionInput, SandboxRunner, create_sandbox_runner_from_env,
+use libgrader::grading::{
+    MAX_SOURCE_BYTES, PythonSuite, sandbox::DockerSandboxRunner, valid_python_filename,
 };
-use sqlx::{FromRow, PgPool};
-use std::path::PathBuf;
-use std::sync::Arc;
-use tokio::time::{Duration, MissedTickBehavior};
-use tracing::{debug, error, info, warn};
+use sqlx::{FromRow, PgPool, types::Json};
+use std::{collections::BTreeMap, path::Path};
+use tokio::{
+    io::AsyncReadExt,
+    time::{Duration, MissedTickBehavior},
+};
+use tracing::{error, info};
 use uuid::Uuid;
 
-#[derive(Debug, Clone, FromRow)]
+#[derive(FromRow)]
 struct GradingJob {
     id: Uuid,
-    assignment_id: Uuid,
-    file_id: Uuid,
-    submitted_by: Option<Uuid>,
     attempt_count: i32,
+    suite: Json<PythonSuite>,
+    submission_file_ids: Vec<Uuid>,
+    runtime_image: Option<String>,
 }
 
-#[derive(Debug, Clone, FromRow)]
-struct UploadedFileRow {
+#[derive(FromRow)]
+struct SubmissionFile {
+    origin_file_name: String,
     file_relative_path: String,
 }
 
-fn is_missing_table(err: &sqlx::Error) -> bool {
-    match err {
-        sqlx::Error::Database(db_err) => db_err.code().as_deref() == Some("42P01"),
-        _ => false,
-    }
-}
-
-async fn load_submission_file(
+async fn claim_next_job(
     pool: &PgPool,
-    file_id: Uuid,
-    assets_private_path: &str,
-) -> Result<PathBuf, anyhow::Error> {
-    let row = sqlx::query_as::<_, UploadedFileRow>(
-        r#"
-        SELECT file_relative_path
-        FROM uploaded_files
-        WHERE id = $1
-        "#,
-    )
-    .bind(file_id)
-    .fetch_optional(pool)
-    .await?;
-
-    let row = row.ok_or_else(|| anyhow::anyhow!("uploaded file metadata not found"))?;
-    Ok(PathBuf::from(assets_private_path).join(row.file_relative_path))
-}
-
-async fn claim_next_job(pool: &PgPool) -> Result<Option<GradingJob>, sqlx::Error> {
-    sqlx::query_as::<_, GradingJob>(
-        r#"
-        WITH candidate AS (
-            SELECT id
-            FROM grading_jobs
-            WHERE status = 'queued'
-            ORDER BY created_at ASC
-            FOR UPDATE SKIP LOCKED
-            LIMIT 1
+    default_image: Option<&str>,
+) -> Result<Option<GradingJob>, sqlx::Error> {
+    sqlx::query_as(
+        "WITH candidate AS (
+            SELECT id FROM grading_jobs
+            WHERE suite IS NOT NULL AND (
+                status = 'queued' OR (status = 'running' AND locked_at < NOW() - INTERVAL '15 minutes')
+            )
+            ORDER BY created_at, id FOR UPDATE SKIP LOCKED LIMIT 1
         )
-        UPDATE grading_jobs g
-        SET
-            status = 'running',
-            locked_at = NOW(),
-            started_at = COALESCE(g.started_at, NOW()),
-            attempt_count = g.attempt_count + 1,
-            updated_at = NOW()
-        FROM candidate
-        WHERE g.id = candidate.id
-        RETURNING g.id, g.assignment_id, g.file_id, g.submitted_by, g.attempt_count
-        "#,
+        UPDATE grading_jobs AS job
+        SET status = 'running', locked_at = NOW(), updated_at = NOW(),
+            runtime_image = COALESCE(runtime_image, $1),
+            started_at = COALESCE(started_at, NOW()), attempt_count = attempt_count + 1
+        FROM candidate WHERE job.id = candidate.id
+        RETURNING job.id, job.attempt_count, job.suite, job.submission_file_ids, job.runtime_image",
     )
+    .bind(default_image)
     .fetch_optional(pool)
     .await
 }
 
-async fn mark_completed(pool: &PgPool, job_id: Uuid) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        r#"
-        UPDATE grading_jobs
-        SET status = 'completed',
-            completed_at = NOW(),
-            error_message = NULL,
-            updated_at = NOW()
-        WHERE id = $1
-        "#,
+async fn grade(pool: &PgPool, config: &Config, job: &GradingJob) -> Result<usize> {
+    let image = job
+        .runtime_image
+        .clone()
+        .context("GRADER_SANDBOX_IMAGE must name an approved Python image pinned by digest")?;
+    let runner = DockerSandboxRunner::new(image)?;
+    ensure!(job.suite.validate(), "invalid suite");
+    ensure!(
+        (1..=16).contains(&job.submission_file_ids.len()),
+        "invalid input count"
+    );
+    let files: Vec<SubmissionFile> = sqlx::query_as(
+        "SELECT origin_file_name, file_relative_path FROM uploaded_files WHERE id = ANY($1)",
     )
-    .bind(job_id)
-    .execute(pool)
+    .bind(&job.submission_file_ids)
+    .fetch_all(pool)
     .await?;
-    Ok(())
-}
-
-async fn mark_failed(pool: &PgPool, job_id: Uuid, message: &str) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        r#"
-        UPDATE grading_jobs
-        SET status = 'failed',
-            error_message = $2,
-            completed_at = NOW(),
-            updated_at = NOW()
-        WHERE id = $1
-        "#,
-    )
-    .bind(job_id)
-    .bind(message)
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
-async fn process_job(
-    job: &GradingJob,
-    pool: &PgPool,
-    config: &Config,
-    runner: &Arc<dyn SandboxRunner>,
-) -> anyhow::Result<()> {
-    let submission_file =
-        load_submission_file(pool, job.file_id, &config.assets_private_path).await?;
-    let command = std::env::var("GRADER_SANDBOX_COMMAND")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .unwrap_or_else(|| "ls -la && echo grading-placeholder".to_string());
-
-    let exec = runner
-        .run(&SandboxExecutionInput {
-            submission_file: submission_file.clone(),
-            command: vec!["/bin/sh".to_string(), "-lc".to_string(), command],
-        })
-        .await?;
-
-    info!(
-        job_id = %job.id,
-        assignment_id = %job.assignment_id,
-        file_id = %job.file_id,
-        submission_file = %submission_file.display(),
-        submitted_by = ?job.submitted_by,
-        attempt = job.attempt_count,
-        exit_code = ?exec.exit_code,
-        timed_out = exec.timed_out,
-        duration_ms = exec.duration_ms,
-        "processed grading job in sandbox"
+    ensure!(
+        files.len() == job.submission_file_ids.len(),
+        "missing submitted file"
     );
 
-    if !exec.stdout.is_empty() {
-        info!(job_id = %job.id, stdout = %exec.stdout, "sandbox stdout");
-    }
-    if !exec.stderr.is_empty() {
-        warn!(job_id = %job.id, stderr = %exec.stderr, "sandbox stderr");
-    }
-
-    if exec.timed_out || exec.exit_code.unwrap_or(1) != 0 {
-        anyhow::bail!(
-            "sandbox execution failed (timed_out={}, exit_code={:?})",
-            exec.timed_out,
-            exec.exit_code
+    let root = tokio::fs::canonicalize(&config.assets_private_path).await?;
+    let mut sources = BTreeMap::new();
+    for file in files {
+        ensure!(
+            valid_python_filename(&file.origin_file_name),
+            "invalid Python source filename"
+        );
+        let path = tokio::fs::canonicalize(root.join(Path::new(&file.file_relative_path))).await?;
+        ensure!(
+            path.starts_with(&root) && tokio::fs::metadata(&path).await?.is_file(),
+            "invalid source path"
+        );
+        let mut bytes = Vec::new();
+        tokio::fs::File::open(path)
+            .await?
+            .take(MAX_SOURCE_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .await?;
+        ensure!(
+            bytes.len() as u64 <= MAX_SOURCE_BYTES,
+            "source file exceeds grading size limit"
+        );
+        ensure!(
+            sources
+                .insert(file.origin_file_name, String::from_utf8(bytes)?)
+                .is_none(),
+            "duplicate source filename"
         );
     }
+    ensure!(
+        sources.contains_key(&job.suite.entrypoint),
+        "missing Python entrypoint"
+    );
 
+    let mut passed = 0;
+    for (case_index, case) in job.suite.cases.iter().enumerate() {
+        if job.attempt_count > 1 {
+            DockerSandboxRunner::remove_case(job.id, case_index).await?;
+        }
+        if runner
+            .run_case(
+                job.id,
+                case_index,
+                &sources,
+                &job.suite.entrypoint,
+                &case.stdin,
+                &case.stdout,
+            )
+            .await?
+        {
+            passed += 1;
+        }
+    }
+    Ok(passed)
+}
+
+async fn poll_once(pool: &PgPool, config: &Config) -> Result<()> {
+    let default_image = std::env::var("GRADER_SANDBOX_IMAGE").ok();
+    let Some(job) = claim_next_job(pool, default_image.as_deref()).await? else {
+        return Ok(());
+    };
+    let total = job.suite.cases.len();
+    let (status, summary, all_tests_passed) = match grade(pool, config, &job).await {
+        Ok(passed) => (
+            "completed",
+            format!("{passed} of {total} tests passed."),
+            Some(passed == total),
+        ),
+        Err(error) => {
+            error!(job_id = %job.id, error = %error, "grading failed");
+            (
+                "failed",
+                "The grader could not complete this attempt.".to_string(),
+                None,
+            )
+        }
+    };
+    let update = sqlx::query(
+        "UPDATE grading_jobs SET status = $2, result_summary = $3,
+             completed_at = NOW(), updated_at = NOW(), all_tests_passed = $5
+         WHERE id = $1 AND status = 'running' AND attempt_count = $4",
+    )
+    .bind(job.id)
+    .bind(status)
+    .bind(summary)
+    .bind(job.attempt_count)
+    .bind(all_tests_passed)
+    .execute(pool)
+    .await
+    .context("publishing grading result")?;
+    if update.rows_affected() == 1 {
+        info!(job_id = %job.id, status, "published grading result");
+    }
     Ok(())
 }
 
-async fn poll_once(pool: &PgPool, config: &Config, runner: &Arc<dyn SandboxRunner>) {
-    match claim_next_job(pool).await {
-        Ok(Some(job)) => {
-            let job_id = job.id;
-            match process_job(&job, pool, config, runner).await {
-                Ok(()) => {
-                    if let Err(err) = mark_completed(pool, job_id).await {
-                        error!(job_id = %job_id, error = %err, "failed to mark job completed");
-                    }
-                }
-                Err(err) => {
-                    error!(job_id = %job_id, error = %err, "job processing failed");
-                    if let Err(mark_err) = mark_failed(pool, job_id, &err.to_string()).await {
-                        error!(
-                            job_id = %job_id,
-                            error = %mark_err,
-                            "failed to mark job failed"
-                        );
-                    }
-                }
-            }
-        }
-        Ok(None) => {
-            debug!("no queued grading jobs");
-        }
-        Err(err) if is_missing_table(&err) => {
-            warn!("grading_jobs table missing; poller is idle until migration is applied");
-        }
-        Err(err) => {
-            error!(error = %err, "failed to claim grading job");
-        }
-    }
-}
-
-pub async fn run(pool: PgPool, config: Config) -> anyhow::Result<()> {
-    let runner = create_sandbox_runner_from_env();
+pub async fn run(pool: PgPool, config: Config) -> Result<()> {
     let interval_ms = std::env::var("GRADER_POLL_INTERVAL_MS")
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value > 0)
         .unwrap_or(2_000);
     let mut ticker = tokio::time::interval(Duration::from_millis(interval_ms));
     ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
 
     let shutdown = tokio::signal::ctrl_c();
     tokio::pin!(shutdown);
-
-    info!(interval_ms, "grader polling loop started");
-
     loop {
         tokio::select! {
-            _ = &mut shutdown => {
-                info!("grader polling loop received shutdown signal");
+            result = &mut shutdown => {
+                result?;
                 break;
             }
             _ = ticker.tick() => {
-                poll_once(&pool, &config, &runner).await;
+                if let Err(error) = poll_once(&pool, &config).await {
+                    error!(%error, "grading poll failed");
+                }
             }
         }
     }
-
     Ok(())
 }

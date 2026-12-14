@@ -5,7 +5,9 @@ use once_cell::sync::Lazy;
 use crate::common::error::AppError;
 
 pub mod assignments;
+mod github_verification;
 pub mod handlers;
+
 pub mod htmx;
 mod instructors;
 pub mod routes;
