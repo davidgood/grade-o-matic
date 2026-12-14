@@ -24,17 +24,17 @@ This project is currently a **work in progress**. Features, routes, and data mod
 - Rust + Axum
 - SQLx (Postgres + Migrations + offline validation)
 - Minijinja (because I know Django and it works.)
-- Tailwind for styling
+- SCSS for styling
 - HTMX and Alpine.js
 - Docker / Docker Compose
 - PostgreSQL
 
 ## How it works
 
-- API routes are mounted in `src/app.rs` (domain routers under `/auth`, `/classes`, `/assignments`, etc).
-- Web UI routes are mounted from `src/web/routes.rs` (`/ui/...` pages).
-- UI templates are Minijinja HTML files in `templates/` and are registered in `src/web/mod.rs`.
-- Static files are served from `assets/public` at `/assets/public/...`.
+- API routes are mounted in [apps/web/src/app.rs](apps/web/src/app.rs), including `/auth`, `/classes`, and `/assignments`.
+- Web UI routes are defined in [apps/web/src/web/routes.rs](apps/web/src/web/routes.rs).
+- Minijinja templates live in [apps/web/templates](apps/web/templates) and are registered in [apps/web/src/web/mod.rs](apps/web/src/web/mod.rs).
+- Public static files live in [apps/web/assets/public](apps/web/assets/public) and are served at `/assets/public/…`.
 
 ## Run locally
 
@@ -80,16 +80,16 @@ If you want to run the app and postgres together:
 
 Add `-d` to run in detached mode as a background process.
 
-5. Open:
+With the example configuration, open the app on port 3030:
 
-- App UI: `http://localhost:3000/`
-- Login page: `http://localhost:3000/ui/login`
-- API docs: `http://localhost:3000/docs`
-- Health: `http://localhost:3000/health`
+- App UI: `http://localhost:3030/`
+- Login page: `http://localhost:3030/ui/login`
+- API docs: `http://localhost:3030/docs`
+- Health: `http://localhost:3030/health`
 
 ## Seeded login accounts
 
-From `db-seed/seed.sql`:
+From [apps/web/db-seed/seed.sql](apps/web/db-seed/seed.sql):
 
 - `admin01` / `test_password`
 - `instructor01` / `test_password`
@@ -100,13 +100,19 @@ From `db-seed/seed.sql`:
 - Browser UI uses JWT via `auth_token` cookie.
 - Unauthenticated `/ui/*` requests redirect to `/ui/login`.
 - Admin pages (for example `/ui/admin/users`) require admin role.
-- Instructor pages:
-    - `/ui/instructors`: classes owned by the logged-in instructor
-    - `/ui/instructors/classes/{id}`: class detail + assignments for that class
+- Instructors can open **Classes** at `/ui/instructors/classes` to see the classes they own.
+- **Assignments** in the main navigation opens the instructor’s assignment list at `/ui/instructors/assignments`.
+
+## Manage assignments for a class
+
+1. Open **Classes** and select **Assignments** beside **View** and **Edit** on the class row. This jumps directly to the **Assignments** section on the class detail page.
+2. Select **Edit** next to an assignment to change its settings or manage individual student extensions.
+
+A **Hard cutoff** blocks submissions after the applicable due time. A **Soft deadline** accepts submissions after that time and marks them late. An individual extension sets a different due time for that student.
 
 ## Frontend styles (SCSS)
 
-SCSS sources live in `scss/` and compile to `assets/public/grade-o-matic.min.css`, served at:
+SCSS sources live in `apps/web/scss/` and compile to `apps/web/assets/public/grade-o-matic.min.css`, served at:
 
 - `/assets/public/grade-o-matic.min.css`
 
