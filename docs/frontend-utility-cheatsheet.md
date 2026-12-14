@@ -3,6 +3,16 @@
 This is the set of utility classes currently available in `assets/public/grade-o-matic.min.css`.
 Source of truth for templates.
 
+## Design standards
+
+The shared theme uses graphite navigation, cool neutral surfaces, and cobalt primary actions. The shared layout loads Bootstrap `6.0.0-alpha.2` CSS from a version-pinned CDN link with subresource integrity. Grade-O-Matic overrides selected Bootstrap theme tokens in `apps/web/scss/_base.scss`. HTMX and Alpine continue to handle interactions. Build the checked-in app stylesheet and source map with `make css` after editing SCSS.
+
+- **Headers.** Use `page-header` with a single `h1` in `page-heading`. Add a short description or class context only when needed. Put actions in `page-actions`, with one `btn-solid theme-primary` for the most important action. Use `btn-outline theme-secondary` for supporting actions.
+- **Confirmation toasts.** Set `toast_message` to short, completed-action text and include `layouts/_toast.html`. It provides a polite status message and a keyboard-accessible dismiss button. The toast stays visible until dismissed or the user leaves. Use `inline-error` with `role="alert"` for an error that needs attention and keep it near the affected form.
+- **Tooltips.** Keep the control's label visible. For help beside a form label, use the shared `field_help` macro with the input ID, label, and short explanation. For help on an action, follow the Refresh Table example in `assignments/index.html`. Connect the control to a unique tooltip ID with `aria-describedby`, support hover and focus, and dismiss it with Escape. Keep essential instructions in the page or form.
+- **Tables and status.** Use `data-panel` and `table-frame` for data sections and local horizontal scrolling. Use Bootstrap’s `table table-hover` for styled lists. Use `row-actions` with `row-action` for repeated controls. Give status badges meaningful text even when color indicates the status.
+- **Focus and motion.** Keep visible focus rings. Keep transitions short and honor reduced-motion preferences. Check narrow layouts with long labels and keyboard navigation.
+
 ## Layout
 
 - `flex`

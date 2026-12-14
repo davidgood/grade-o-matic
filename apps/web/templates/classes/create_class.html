@@ -36,7 +36,7 @@
 
         <div class="flex gap-2">
             <button type="submit"
-                    class="btn-primary">
+                    class="btn-solid theme-primary">
                 {% if class %}Update Class{% else %}Save Class{% endif %}
             </button>
             <a href="{% if class %}/ui/instructors/classes/{{ class.id }}{% else %}/ui/instructors/classes{% endif %}"
@@ -54,7 +54,7 @@
             <input id="class-docker-image" name="image" value="{{ class_docker_image or '' }}"
                    placeholder="mcr.microsoft.com/dotnet/sdk:11.0" maxlength="255" class="auth-input">
             <p class="text-sm text-slate-600">Assignments can override this image. Leave blank to clear the class default.</p>
-            <button type="submit" class="btn-primary">Save Docker default</button>
+            <button type="submit" class="btn-solid theme-primary">Save Docker default</button>
         </form>
     </section>
     {% endif %}

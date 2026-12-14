@@ -7,15 +7,14 @@
   </header>
 
   {% if error %}
-  <div class="rounded-md border border-slate-300 bg-slate-50 p-4 mb-3 text-sm text-slate-700">
+  <div class="inline-error" role="alert">
     {{ error }}
   </div>
   {% endif %}
 
   {% if success %}
-  <div class="rounded-md border border-slate-300 bg-slate-50 p-4 mb-3 text-sm text-slate-700">
-    {{ success }}
-  </div>
+  {% set toast_message = success %}
+  {% include "layouts/_toast.html" %}
   {% endif %}
 
   <form method="post" action="/ui/admin/users" class="space-y-3">

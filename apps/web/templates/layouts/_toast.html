@@ -1,0 +1,7 @@
+<div class="toast show theme-success app-toast" x-data="{ open: true }" x-show="open">
+    <div class="toast-body app-toast-body">
+        <span role="status">{{ toast_message }}</span>
+        <button type="button" class="btn-text theme-success toast-dismiss" x-cloak @click="open = false"
+                aria-label="Dismiss notification">Dismiss</button>
+    </div>
+</div>

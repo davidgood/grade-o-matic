@@ -1,23 +1,26 @@
 {% extends "layouts/base.html" %}
 {% block content %}
-<header class="space-y-2">
-    <h1 class="text-3xl font-bold tracking-tight">My Assignments</h1>
-    <p class="text-slate-600">Assignments for classes where you are enrolled.</p>
-    <a class="inline-block rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"
-       href="/">Back to Home</a>
+<header class="page-header">
+    <div class="page-heading">
+        <h1>My Assignments</h1>
+        <p>Assignments for classes where you are enrolled.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn-outline theme-secondary" href="/">Back to Home</a>
+    </div>
 </header>
 
-<section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+<section class="data-panel">
     <div class="flex items-center justify-between mb-3">
         <h2 class="text-xl font-semibold">Assignment List</h2>
-        <span class="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">{{ count }} items</span>
+        <span class="item-count">{{ count }} {% if count == 1 %}assignment{% else %}assignments{% endif %}</span>
     </div>
 
     {% if assignments|length == 0 %}
     <p class="text-slate-600 text-sm">No assignments found for your enrolled classes.</p>
     {% else %}
     <div class="table-frame rounded-lg border border-slate-200">
-        <table class="min-w-full table-wide divide-y divide-slate-200 text-sm">
+        <table class="table table-hover min-w-full table-wide divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
             <tr>
                 <th class="px-4 py-2 text-left font-medium text-slate-600">Class</th>

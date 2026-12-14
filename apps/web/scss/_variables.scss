@@ -1,16 +1,18 @@
-$slate-50: #f3f7ff;
-$slate-100: #e8efff;
-$slate-200: #d5e0f8;
-$slate-300: #b5c4e3;
-$slate-500: #54678b;
-$slate-600: #3c5075;
-$slate-700: #2a3f63;
-$slate-900: #0b1b3a;
+// The slate utility names are kept for compatibility with existing templates.
+$slate-50: #f1f4f8;
+$slate-100: #e8edf5;
+$slate-200: #d8e0ec;
+$slate-300: #a0aec2;
+$slate-500: #526075;
+$slate-600: #414e63;
+$slate-700: #303d52;
+$slate-900: #17253a;
 $white: #ffffff;
-$brand-500: #1f6fff;
-$brand-600: #1252c5;
-$brand-ink: #0c1f47;
-$surface-border: rgba(11, 27, 58, 0.12);
+$brand-500: #1555d2;
+$brand-600: #1143ad;
+$brand-ink: #101b2c;
+$surface-border: $slate-200;
 
-$font-sans: "Plus Jakarta Sans", "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", Arial,
-  sans-serif;
+$font-sans: "Avenir Next", "Segoe UI", sans-serif;
+$font-display: $font-sans;
+$font-mono: "SFMono-Regular", Consolas, monospace;

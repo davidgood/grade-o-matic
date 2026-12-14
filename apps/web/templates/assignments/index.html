@@ -1,37 +1,27 @@
 {% extends "layouts/base.html" %}
 {% block content %}
-<header class="space-y-2">
-    <h1 class="text-3xl font-bold tracking-tight">Assignments</h1>
-    <a class="inline-block rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"
-       href="/ui/instructors/classes">Back to Classes</a>
+<header class="page-header">
+    <div class="page-heading">
+        <h1>Assignments</h1>
+    </div>
+    <div class="page-actions">
+        <a class="btn-outline theme-secondary" href="/ui/instructors/classes">Back to Classes</a>
+        <div class="tooltip-anchor" x-data="{ hovered: false, focused: false, dismissed: false }"
+             @mouseenter="hovered = true; dismissed = false" @mouseleave="hovered = false"
+             @keydown.escape.window="dismissed = true">
+            <button type="button" class="btn-solid theme-primary" aria-describedby="refresh-help"
+                    @focus="focused = true; dismissed = false" @blur="focused = false"
+                    hx-get="/ui/instructors/fragments/assignments/table"
+                    hx-target="#assignments-table" hx-swap="innerHTML">
+                Refresh Table
+            </button>
+            <span class="app-tooltip" id="refresh-help" role="tooltip" x-cloak
+                  x-show="(hovered || focused) && !dismissed">Checks for updates to this list.</span>
+        </div>
+    </div>
 </header>
 
-<section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" x-data="{ showFilters: false }">
-    <div class="flex flex-wrap gap-2">
-        <button class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
-                @click="showFilters = !showFilters">
-            Toggle Filters
-        </button>
-        <button
-                class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
-                hx-get="/ui/instructors/fragments/assignments/table"
-                hx-target="#assignments-table"
-                hx-swap="innerHTML"
-        >
-            Refresh Table
-        </button>
-    </div>
-
-    <div x-show="showFilters" x-transition class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <strong class="text-sm">Filters</strong>
-        <p class="mt-1 text-sm text-slate-600">Filter controls will go here.</p>
-    </div>
-</section>
-
-<section
-        id="assignments-table"
-        class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
->
+<section id="assignments-table" class="data-panel" aria-live="polite">
     {% include "assignments/partials/_table.html" %}
 </section>
 {% endblock %}

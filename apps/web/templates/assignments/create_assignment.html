@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% from "layouts/_field_help.html" import field_help %}
 {% block content %}
 <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
     <header class="space-y-2 mb-3">
@@ -67,11 +68,11 @@
 
         <div class="flex gap-2">
             <button type="submit"
-                    class="btn-primary">
+                    class="btn-solid theme-primary">
                 {% if assignment %}Update Assignment{% else %}Save Asssignment{% endif %}
             </button>
             <a href="{% if class %}/ui/instructors/classes/{{ class.id }}{% else %}/ui/instructors/classes{% endif %}"
-               class="btn-secondary">
+               class="btn-outline theme-secondary">
                 Cancel
             </a>
         </div>
@@ -84,24 +85,24 @@
         <p class="mt-2 text-sm">Point to the instructor repository containing the starter project and tests. Saving verifies the pinned commit and paths with GitHub without downloading project files or running tests.</p>
         <form action="/ui/instructors/assignments/{{ assignment.id }}/grading" method="post" class="mt-3 space-y-3">
             <input type="hidden" name="authenticity_token" value="{{ authenticity_token }}">
-            <label for="github-repository" class="block text-sm font-medium">GitHub repository</label>
+            {{ field_help("github-repository", "GitHub repository", "Use the instructor repository that contains the starter project and tests. Copy its main GitHub page URL, or enter owner/repository.") }}
             <input id="github-repository" name="github_repository" required maxlength="180" class="auth-input"
                    value="{{ repository_setup.github_repository if repository_setup else '' }}" placeholder="owner/repository">
-            <label for="commit-sha" class="block text-sm font-medium">Full commit SHA</label>
+            {{ field_help("commit-sha", "Full commit SHA", "On the repository’s Code page, open the commit history and select the revision you want. Copy the full 40-character ID after /commit/ in the address bar. It pins the exact files used for this assignment.") }}
             <input id="commit-sha" name="commit_sha" required minlength="40" maxlength="40" pattern="[0-9a-fA-F]{40}"
                    class="auth-input font-mono" value="{{ repository_setup.commit_sha if repository_setup else '' }}">
-            <label for="docker-image-override" class="block text-sm font-medium">Assignment Docker image override</label>
+            {{ field_help("docker-image-override", "Assignment Docker image override", "Set this only if the assignment needs a different runtime or SDK. For example, use a Java image for one assignment in a C# class.") }}
             <input id="docker-image-override" name="docker_image" maxlength="255" class="auth-input"
                    value="{{ repository_setup.docker_image or '' if repository_setup else '' }}">
             <p class="text-sm text-slate-600">Leave blank to inherit {% if class_docker_image %}<code>{{ class_docker_image }}</code>{% else %}the class default. A class image has yet to be set{% endif %}.</p>
-            <label for="test-target" class="block text-sm font-medium">Test project or directory in the repository</label>
+            {{ field_help("test-target", "Test project or directory in the repository", "Enter the path from the top of the pinned repository to the project or directory containing the tests. For example, tests/Banking.Tests/Banking.Tests.csproj.") }}
             <input id="test-target" name="test_target" required maxlength="512" class="auth-input"
                    value="{{ repository_setup.test_target if repository_setup else '' }}" placeholder="tests/Banking.Tests/Banking.Tests.csproj">
-            <label for="file-mappings" class="block text-sm font-medium">Student file mappings</label>
+            {{ field_help("file-mappings", "Student file mappings", "The left side is the path students submit. The right side is the existing repository path it replaces, for example BankAccount.cs -> src/Banking/BankAccount.cs.") }}
             <p class="text-sm text-slate-600">Enter one student path and repository destination per line. End both paths with a slash to map a directory.</p>
             <textarea id="file-mappings" name="file_mappings" rows="5" required class="auth-input font-mono"
                       placeholder="BankAccount.cs -> src/Banking/BankAccount.cs">{{ mapping_text or "" }}</textarea>
-            <button type="submit" class="btn-primary">Verify and save setup</button>
+            <button type="submit" class="btn-solid theme-primary">Verify and save setup</button>
         </form>
         {% if repository_setup %}
         <div class="mt-5 space-y-2">
