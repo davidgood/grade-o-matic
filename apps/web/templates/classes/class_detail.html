@@ -73,7 +73,14 @@
 </section>
 
 <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-    <h2 id="assignments" class="mb-3 text-xl font-semibold">Assignments</h2>
+    <div id="assignments" class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-xl font-semibold">Assignments</h2>
+        {% if can_create_assignment %}
+        <a class="btn-solid theme-primary" href="/ui/instructors/classes/{{ class.id }}/assignments/new">
+            + New Assignment
+        </a>
+        {% endif %}
+    </div>
 
     {% if assignments|length == 0 %}
     <p class="text-slate-600 text-sm">No assignments in this classroom yet.</p>

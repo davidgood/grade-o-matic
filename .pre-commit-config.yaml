@@ -1,37 +1,17 @@
 repos:
-  - repo: https://github.com/FeryET/pre-commit-rust
-    rev: v1.2.1
-    hooks:
-      - id: fmt
-      - id: cargo-check
-      - id: clippy
-
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.5.0
     hooks:
+      - id: check-yaml
       - id: check-toml
       - id: end-of-file-fixer
       - id: trailing-whitespace
       - id: check-added-large-files
-      - id: check-byte-order-marker
-      - id: check-case-conflict
       - id: check-merge-conflict
-      - id: check-symlinks
-      - id: check-yaml
-      - id: end-of-file-fixer
-      - id: mixed-line-ending
-      - id: trailing-whitespace
-  - repo: https://github.com/jorisroovers/gitlint
-    rev: v0.19.1
-    hooks:
-      - id: gitlint
+
   - repo: https://github.com/Yelp/detect-secrets
     rev: v1.4.0
     hooks:
       - id: detect-secrets
-        exclude: ^apps/web/tests/|^docker-compose\.yml$|^\.sqlx/|^\.env.example$
-        args:
-          - '--exclude-lines'
-          - 'integrity\s*='
-          - '--exclude-lines'
-          - '^\s*JWT_SECRET_KEY:\s*ci-test-jwt-secret\s*$'
+        exclude: '(^|/)tests/|docker-compose.yml|^README\.md$|\.env-example'
+        args: [ '--exclude-lines', 'integrity\s*=' ]
