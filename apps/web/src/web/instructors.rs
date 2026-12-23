@@ -16,7 +16,7 @@ use crate::common::error::AppError;
 use crate::common::jwt::Claims;
 use crate::common::multipart_helper::parse_multipart_to_maps;
 use crate::domains::assignments::dto::assignment_dto::{
-    UpdateAssignmentDto, UpsertStudentAssignmentExtensionDto,
+    CreateAssignmentDto, UpdateAssignmentDto, UpsertStudentAssignmentExtensionDto,
 };
 use crate::domains::assignments::{AssignmentDeadlineType, AssignmentServiceTrait};
 use crate::domains::class_memberships::{
@@ -24,7 +24,7 @@ use crate::domains::class_memberships::{
     dto::class_membership_dto::CreateClassMembershipDto,
 };
 use crate::domains::classes::ClassServiceTrait;
-use crate::domains::classes::dto::class_dto::{CreateClassDto, UpdateClassDto};
+use crate::domains::classes::dto::class_dto::{ClassDto, CreateClassDto, UpdateClassDto};
 use crate::domains::file::{FileServiceTrait, dto::file_dto::UploadFileDto};
 use crate::domains::user::{UserAssetPattern, UserRole, UserServiceTrait};
 
@@ -168,6 +168,24 @@ pub async fn instructors_page(
     Ok(Html(html))
 }
 
+async fn managed_class(
+    service: &dyn ClassServiceTrait,
+    class_id: Uuid,
+    claims: &Claims,
+) -> Result<ClassDto, AppError> {
+    if !matches!(claims.user_role, UserRole::Instructor | UserRole::Admin) {
+        return Err(AppError::Forbidden);
+    }
+    let class = service
+        .find_by_id(class_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Class not found".into()))?;
+    if !matches!(claims.user_role, UserRole::Admin) && class.owner_id != Some(claims.sub) {
+        return Err(AppError::Forbidden);
+    }
+    Ok(class)
+}
+
 pub async fn instructor_class_detail_page(
     Path(class_id): Path<Uuid>,
     State(class_service): State<Arc<dyn ClassServiceTrait>>,
@@ -230,6 +248,7 @@ pub async fn instructor_class_detail_page(
             title => class.title.clone(),
             class => class,
             assignments => assignments,
+            can_create_assignment => matches!(claims.user_role, UserRole::Instructor | UserRole::Admin),
             roster_members => roster_members,
             available_students => available_students,
             authenticity_token => token.authenticity_token().unwrap_or_default(),
@@ -630,6 +649,121 @@ pub async fn edit_class_submit(
     }
 }
 
+fn parse_assignment_due_at(value: &str) -> Result<Option<DateTime<Utc>>, AppError> {
+    if value.is_empty() {
+        return Ok(None);
+    }
+    let parsed = NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M")
+        .map_err(|_| AppError::ValidationError("Invalid due date format".into()))?;
+    Ok(Some(DateTime::<Utc>::from_naive_utc_and_offset(
+        parsed, Utc,
+    )))
+}
+
+fn render_new_assignment(
+    class: &ClassDto,
+    token: CsrfToken,
+    form: Option<&AssignmentForm>,
+    error: &str,
+) -> Result<Response, AppError> {
+    let html = render_template(
+        "assignments/create_assignment.html",
+        context! {
+            title => "Create Assignment",
+            class => class,
+            assignment => None::<Uuid>,
+            form_action => format!("/ui/instructors/classes/{}/assignments/new", class.id),
+            title_value => form.map(|f| f.title.as_str()).unwrap_or_default(),
+            description_value => form.and_then(|f| f.description.as_deref()).unwrap_or_default(),
+            points_value => form.map(|f| f.points).unwrap_or_default(),
+            due_at_value => form.and_then(|f| f.due_at.as_deref()).unwrap_or_default(),
+            deadline_type_value => form.map(|f| f.deadline_type.as_str()).unwrap_or("hard_cutoff"),
+            error => error,
+            authenticity_token => token.authenticity_token().map_err(|_| AppError::InternalError)?,
+        },
+    )?;
+    let status = if error.is_empty() {
+        StatusCode::OK
+    } else {
+        StatusCode::BAD_REQUEST
+    };
+    Ok((status, token, Html(html)).into_response())
+}
+
+pub async fn create_assignment_page(
+    Path(class_id): Path<Uuid>,
+    State(class_service): State<Arc<dyn ClassServiceTrait>>,
+    Extension(claims): Extension<Claims>,
+    token: CsrfToken,
+) -> Result<Response, AppError> {
+    let class = managed_class(class_service.as_ref(), class_id, &claims).await?;
+    render_new_assignment(&class, token, None, "")
+}
+
+pub async fn create_assignment_submit(
+    Path(class_id): Path<Uuid>,
+    State(class_service): State<Arc<dyn ClassServiceTrait>>,
+    State(assignment_service): State<Arc<dyn AssignmentServiceTrait>>,
+    Extension(claims): Extension<Claims>,
+    token: CsrfToken,
+    Form(form): Form<AssignmentForm>,
+) -> Result<Response, AppError> {
+    token
+        .verify(&form.authenticity_token)
+        .map_err(|_| AppError::Forbidden)?;
+    let class = managed_class(class_service.as_ref(), class_id, &claims).await?;
+    let payload = match form.create_payload(class_id, claims.sub) {
+        Ok(payload) => payload,
+        Err(AppError::ValidationError(message)) => {
+            return render_new_assignment(&class, token, Some(&form), &message);
+        }
+        Err(err) => return Err(err),
+    };
+    let assignment = assignment_service.create(payload).await?;
+    Ok(Redirect::to(&format!(
+        "/ui/instructors/assignments/{}/edit",
+        assignment.id
+    ))
+    .into_response())
+}
+
+impl AssignmentForm {
+    fn create_payload(
+        &self,
+        class_id: Uuid,
+        modified_by: Uuid,
+    ) -> Result<CreateAssignmentDto, AppError> {
+        let title = self.title.trim();
+        if title.is_empty() {
+            return Err(AppError::ValidationError("Title is required.".into()));
+        }
+        if title.chars().count() > 255 {
+            return Err(AppError::ValidationError(
+                "Title cannot exceed 255 characters.".into(),
+            ));
+        }
+        if self.points < 0 {
+            return Err(AppError::ValidationError(
+                "Points cannot be negative.".into(),
+            ));
+        }
+        Ok(CreateAssignmentDto {
+            class_id,
+            title: title.to_owned(),
+            description: self
+                .description
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned),
+            points: Some(self.points),
+            due_at: parse_assignment_due_at(self.due_at.as_deref().unwrap_or_default().trim())?,
+            deadline_type: parse_deadline_type(self.deadline_type.trim())?,
+            modified_by,
+        })
+    }
+}
+
 pub async fn edit_assignment_page(
     Path(assignment_id): Path<Uuid>,
     State(assignment_service): State<Arc<dyn AssignmentServiceTrait>>,
@@ -649,14 +783,7 @@ pub async fn edit_assignment_page(
         .await?
         .ok_or_else(|| AppError::NotFound("Assignment not found".into()))?;
 
-    let class = class_service
-        .find_by_id(assignment.class_id)
-        .await?
-        .ok_or_else(|| AppError::NotFound("Class not found".into()))?;
-
-    if !matches!(claims.user_role, UserRole::Admin) && class.owner_id != Some(claims.sub) {
-        return Err(AppError::Forbidden);
-    }
+    let class = managed_class(class_service.as_ref(), assignment.class_id, &claims).await?;
 
     let roster_members = build_assignment_extension_rows(
         &assignment_service,
@@ -851,7 +978,7 @@ pub async fn edit_assignment_submit(
     State(deps): State<InstructorAssignmentEditDeps>,
     Extension(claims): Extension<Claims>,
     token: CsrfToken,
-    Form(form): Form<EditAssignmentForm>,
+    Form(form): Form<AssignmentForm>,
 ) -> Result<Response, AppError> {
     if !matches!(claims.user_role, UserRole::Instructor | UserRole::Admin) {
         return Err(AppError::Forbidden);
@@ -933,13 +1060,7 @@ pub async fn edit_assignment_submit(
         } else {
             Some(description_value.clone())
         },
-        due_at: if due_at_value.is_empty() {
-            None
-        } else {
-            let parsed = NaiveDateTime::parse_from_str(&due_at_value, "%Y-%m-%dT%H:%M")
-                .map_err(|_| AppError::ValidationError("Invalid due date format".into()))?;
-            Some(DateTime::<Utc>::from_naive_utc_and_offset(parsed, Utc))
-        },
+        due_at: parse_assignment_due_at(&due_at_value)?,
         deadline_type: parse_deadline_type(&deadline_type_value)?,
         points: if points.is_negative() {
             Some(0)
@@ -1191,7 +1312,7 @@ pub async fn upload_assignment_attachments(
 }
 
 #[derive(serde::Deserialize)]
-pub struct EditAssignmentForm {
+pub struct AssignmentForm {
     title: String,
     description: Option<String>,
     due_at: Option<String>,

@@ -4,7 +4,7 @@
 <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
     <header class="space-y-2 mb-3">
         <h1 class="text-3xl font-bold tracking-tight">
-            {% if assignment %}Edit Assignment: {{ assignment.title }}{% else %}Create Assignment{% endif %}
+            {% if assignment %}Edit Assignment: {{ assignment.title }}{% else %}Create Assignment for {{ class.title }}{% endif %}
         </h1>
         <p class="text-slate-600">Set assignment details and save when ready.</p>
     </header>
@@ -19,7 +19,7 @@
         <input type="hidden" name="authenticity_token" value="{{ authenticity_token|safe }}"/>
         <div class="space-y-2">
             <label for="title" class="text-sm font-medium text-slate-700">Title</label>
-            <input id="title" name="title" type="text"
+            <input id="title" name="title" type="text" maxlength="255"
                    value="{% if assignment %}{{ assignment.title }}{% else %}{{ title_value }}{% endif %}" required
                    class="auth-input"/>
         </div>
@@ -37,7 +37,7 @@
 
         <div class="space-y-2">
             <label for="points" class="text-sm font-medium text-slate-700">Points</label>
-            <input id="points" name="points" type="number"
+            <input id="points" name="points" type="number" min="0" max="32767"
                    value="{% if assignment %}{{ assignment.points }}{% else %}{{ points_value }}{% endif %}" required
                    class="auth-input"/>
         </div>
@@ -69,7 +69,7 @@
         <div class="flex gap-2">
             <button type="submit"
                     class="btn-solid theme-primary">
-                {% if assignment %}Update Assignment{% else %}Save Asssignment{% endif %}
+                {% if assignment %}Update Assignment{% else %}Save Assignment{% endif %}
             </button>
             <a href="{% if class %}/ui/instructors/classes/{{ class.id }}{% else %}/ui/instructors/classes{% endif %}"
                class="btn-outline theme-secondary">

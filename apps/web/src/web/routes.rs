@@ -22,9 +22,9 @@ use super::{
     },
     htmx::assignments::assignments_table_fragment,
     instructors::{
-        add_student_to_roster, create_class_page, create_class_submit,
-        delete_student_assignment_extension, edit_assignment_page, edit_assignment_submit,
-        edit_class_page, edit_class_submit, instructor_class_detail_page,
+        add_student_to_roster, create_assignment_page, create_assignment_submit, create_class_page,
+        create_class_submit, delete_student_assignment_extension, edit_assignment_page,
+        edit_assignment_submit, edit_class_page, edit_class_submit, instructor_class_detail_page,
         instructor_student_submission_history_page, instructors_page, remove_student_from_roster,
         save_assignment_repository_setup, save_class_docker_default, upload_assignment_attachments,
         upsert_student_assignment_extension,
@@ -87,6 +87,10 @@ where
         .route(
             "/ui/instructors/classes/{id}/roster/{membership_id}/delete",
             post(remove_student_from_roster),
+        )
+        .route(
+            "/ui/instructors/classes/{id}/assignments/new",
+            get(create_assignment_page).post(create_assignment_submit),
         )
         .route(
             "/ui/instructors/assignments/{id}/edit",

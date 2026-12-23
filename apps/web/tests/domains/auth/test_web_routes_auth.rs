@@ -16,8 +16,8 @@ use grade_o_matic_web::{
         AssignmentAttachment, AssignmentDeadlineType, AssignmentServiceTrait,
         StudentAssignmentSubmission,
         dto::assignment_dto::{
-            AssignmentDto, AssignmentWithAttachmentCountDto, StudentAssignmentExtensionDto,
-            UpsertStudentAssignmentExtensionDto,
+            AssignmentDto, AssignmentWithAttachmentCountDto, CreateAssignmentDto,
+            StudentAssignmentExtensionDto, UpsertStudentAssignmentExtensionDto,
         },
     },
     domains::auth::AuthServiceTrait,
@@ -156,7 +156,10 @@ impl FromRef<TestState> for UserAssetPattern {
 }
 
 struct FakeAuthService;
-struct FakeAssignmentService;
+#[derive(Default)]
+struct FakeAssignmentService {
+    created: std::sync::OnceLock<CreateAssignmentDto>,
+}
 struct FakeClassService;
 struct FakeClassMembershipService;
 struct FakeUserService;
@@ -305,7 +308,7 @@ impl AssignmentServiceTrait for FakeAssignmentService {
     where
         Self: Sized,
     {
-        Arc::new(Self)
+        Arc::new(Self::default())
     }
 
     async fn list(&self) -> Result<Vec<AssignmentDto>, AppError> {
@@ -596,11 +599,13 @@ impl AssignmentServiceTrait for FakeAssignmentService {
         self.find_by_id(id).await
     }
 
-    async fn create(
-        &self,
-        _assignment: grade_o_matic_web::domains::assignments::dto::assignment_dto::CreateAssignmentDto,
-    ) -> Result<AssignmentDto, AppError> {
-        Err(AppError::InternalError)
+    async fn create(&self, assignment: CreateAssignmentDto) -> Result<AssignmentDto, AppError> {
+        self.created
+            .set(assignment)
+            .expect("only one assignment should be created");
+        self.find_by_id(instructor_assignment_id())
+            .await?
+            .ok_or(AppError::InternalError)
     }
 
     async fn update(
@@ -915,9 +920,13 @@ fn ensure_jwt_env() {
 }
 
 fn create_test_router() -> Router {
+    router_with_assignments(Arc::new(FakeAssignmentService::default()))
+}
+
+fn router_with_assignments(assignment_service: Arc<FakeAssignmentService>) -> Router {
     let state = TestState {
         auth_service: Arc::new(FakeAuthService),
-        assignment_service: Arc::new(FakeAssignmentService),
+        assignment_service,
         class_membership_service: Arc::new(FakeClassMembershipService),
         class_service: Arc::new(FakeClassService),
         file_service: Arc::new(FakeFileService),
@@ -1530,6 +1539,170 @@ async fn remove_student_from_roster_forbidden_when_membership_class_mismatch() {
 
     let response = app.oneshot(req).await.expect("response should return");
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn create_assignment_from_class_as_owner_or_admin() {
+    ensure_jwt_env();
+    let class_id = instructor_owned_class_id();
+    let class_url = format!("/ui/instructors/classes/{class_id}");
+    let url = format!("{class_url}/assignments/new");
+    for (user, role) in [
+        (instructor_owner_id(), UserRole::Instructor),
+        (other_instructor_id(), UserRole::Admin),
+    ] {
+        let service = Arc::new(FakeAssignmentService::default());
+        let app = router_with_assignments(service.clone());
+        let jwt = jwt::make_jwt_token(&user, role).unwrap();
+        let request = || Request::builder().header(AUTHORIZATION, format!("Bearer {jwt}"));
+        let detail = app
+            .clone()
+            .oneshot(request().uri(&class_url).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(detail.status(), StatusCode::OK);
+        assert!(
+            body_to_string(detail.into_body())
+                .await
+                .contains(&format!(r#"href="{url}""#))
+        );
+
+        let page = app
+            .clone()
+            .oneshot(request().uri(&url).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(page.status(), StatusCode::OK);
+        let cookie = extract_csrf_cookie(page.headers()).unwrap();
+        let html = body_to_string(page.into_body()).await;
+        assert!(html.contains("Create Assignment for Systems Programming"));
+        assert!(
+            html.replace("&#x2f;", "/")
+                .contains(&format!(r#"action="{url}""#))
+        );
+        let csrf = url_encode(&extract_hidden_authenticity_token(&html).unwrap());
+        let body = format!(
+            "title=Lab+1&description=Build+it&points=25&due_at=2026-03-31T23:59&deadline_type=soft_deadline&authenticity_token={csrf}&class_id={}",
+            instructor_unowned_class_id()
+        );
+        let response = app
+            .oneshot(
+                request()
+                    .method(Method::POST)
+                    .uri(&url)
+                    .header(COOKIE, cookie)
+                    .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        assert_eq!(
+            response.headers()[LOCATION],
+            format!(
+                "/ui/instructors/assignments/{}/edit",
+                instructor_assignment_id()
+            )
+        );
+        let created = service.created.get().unwrap();
+        assert_eq!(created.class_id, class_id);
+        assert_eq!(created.modified_by, user);
+        assert_eq!(created.title, "Lab 1");
+        assert_eq!(created.description.as_deref(), Some("Build it"));
+        assert_eq!(created.points, Some(25));
+        assert_eq!(
+            created.due_at.unwrap().to_rfc3339(),
+            "2026-03-31T23:59:00+00:00"
+        );
+        assert!(matches!(
+            created.deadline_type,
+            AssignmentDeadlineType::SoftDeadline
+        ));
+    }
+}
+
+#[tokio::test]
+async fn create_assignment_rejects_unauthorized_requests_and_invalid_forms() {
+    ensure_jwt_env();
+    let service = Arc::new(FakeAssignmentService::default());
+    let app = router_with_assignments(service.clone());
+    let url = format!(
+        "/ui/instructors/classes/{}/assignments/new",
+        instructor_owned_class_id()
+    );
+    let (cookie, csrf) = get_csrf_cookie_and_token(&app).await;
+    let csrf = url_encode(&csrf);
+    let owner = instructor_owner_id();
+    for (user, role, token, title, status) in [
+        (
+            other_instructor_id(),
+            UserRole::Instructor,
+            csrf.as_str(),
+            "Lab",
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            owner,
+            UserRole::Student,
+            &csrf,
+            "Lab",
+            StatusCode::FORBIDDEN,
+        ),
+        (owner, UserRole::Ta, &csrf, "Lab", StatusCode::FORBIDDEN),
+        (
+            owner,
+            UserRole::Instructor,
+            "invalid",
+            "Lab",
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            owner,
+            UserRole::Instructor,
+            &csrf,
+            "+",
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        let check_page = user != owner || !matches!(role, UserRole::Instructor);
+        let jwt = jwt::make_jwt_token(&user, role).unwrap();
+        let request = || {
+            Request::builder()
+                .uri(&url)
+                .header(AUTHORIZATION, format!("Bearer {jwt}"))
+        };
+        if check_page {
+            let page = app
+                .clone()
+                .oneshot(request().body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(page.status(), StatusCode::FORBIDDEN);
+        }
+        let body = format!(
+            "title={title}&description=Retained&points=25&deadline_type=hard_cutoff&authenticity_token={token}"
+        );
+        let response = app
+            .clone()
+            .oneshot(
+                request()
+                    .method(Method::POST)
+                    .header(COOKIE, &cookie)
+                    .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status);
+        if status == StatusCode::BAD_REQUEST {
+            let html = body_to_string(response.into_body()).await;
+            assert!(html.contains("Title is required."));
+            assert!(html.contains("Retained"));
+        }
+    }
+    assert!(service.created.get().is_none());
 }
 
 #[tokio::test]
