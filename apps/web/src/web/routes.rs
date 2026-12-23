@@ -26,7 +26,8 @@ use super::{
         delete_student_assignment_extension, edit_assignment_page, edit_assignment_submit,
         edit_class_page, edit_class_submit, instructor_class_detail_page,
         instructor_student_submission_history_page, instructors_page, remove_student_from_roster,
-        upload_assignment_attachments, upsert_student_assignment_extension,
+        save_assignment_repository_setup, save_class_docker_default, upload_assignment_attachments,
+        upsert_student_assignment_extension,
     },
     students::{
         student_assignment_detail_page, students_assignments_page, students_classes_page,
@@ -72,6 +73,10 @@ where
         .route("/ui/instructors/classes/{id}/edit", get(edit_class_page))
         .route("/ui/instructors/classes/{id}/edit", post(edit_class_submit))
         .route(
+            "/ui/instructors/classes/{id}/docker-default",
+            post(save_class_docker_default),
+        )
+        .route(
             "/ui/instructors/classes/{id}",
             get(instructor_class_detail_page),
         )
@@ -90,6 +95,10 @@ where
         .route(
             "/ui/instructors/assignments/{id}/edit",
             post(edit_assignment_submit),
+        )
+        .route(
+            "/ui/instructors/assignments/{id}/grading",
+            post(save_assignment_repository_setup),
         )
         .route(
             "/ui/instructors/assignments/{id}/attachments",

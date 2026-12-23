@@ -1,1 +1,1 @@
-<span class="status-badge">{{ status or "draft" }}</span>
+<span class="badge status-badge" data-status="{{ status or 'draft' }}">{{ (status or "draft")|replace("_", " ")|capitalize }}</span>

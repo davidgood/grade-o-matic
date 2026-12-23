@@ -110,6 +110,17 @@ From [apps/web/db-seed/seed.sql](apps/web/db-seed/seed.sql):
 
 A **Hard cutoff** blocks submissions after the applicable due time. A **Soft deadline** accepts submissions after that time and marks them late. An individual extension sets a different due time for that student.
 
+### Instructor grading setup
+
+1. In **Edit Class**, save a default Docker image such as `mcr.microsoft.com/dotnet/sdk:11.0`.
+2. In **Edit Assignment → Grading setup**, enter the GitHub repository containing the starter project and tests, the full commit SHA, and the repository-relative test target. An assignment Docker override takes precedence over the class default.
+3. Add one mapping per line. For example, `BankAccount.cs -> src/Banking/BankAccount.cs` replaces one file. `solution/ -> src/Banking/` maps a directory and preserves paths relative to that directory.
+4. Select **Verify and save setup**. The app checks the commit, test target, and mapping destinations against GitHub before saving, then shows the effective image and mapping table.
+
+Public repositories can be verified anonymously. For private repositories, configure the web server with `GRADER_GITHUB_TOKEN` (a fine-grained GitHub token with read-only **Contents** access to the selected repositories) and `GRADER_GITHUB_CLASS_REPOSITORIES`. The latter is a JSON object mapping class UUIDs to arrays of authorized `owner/repository` names. The web app sends the token only for those class and repository pairs. Keep it out of source control and the grading worker environment.
+
+GitHub verification reads commit and tree metadata. A setup saved before this check was introduced remains pending until it is verified and saved again. Verification needs a complete GitHub tree and does not check Docker image availability or queue grading jobs.
+
 ## Frontend styles (SCSS)
 
 SCSS sources live in `apps/web/scss/` and compile to `apps/web/assets/public/grade-o-matic.min.css`, served at:

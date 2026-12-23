@@ -380,6 +380,7 @@ pub async fn remove_student_from_roster(
 
 pub async fn edit_class_page(
     Path(class_id): Path<Uuid>,
+    State(assignment_service): State<Arc<dyn AssignmentServiceTrait>>,
     State(class_service): State<Arc<dyn ClassServiceTrait>>,
     Extension(claims): Extension<Claims>,
     token: CsrfToken,
@@ -405,6 +406,7 @@ pub async fn edit_class_page(
         "classes/create_class.html",
         context! {
             title => "Edit Class",
+            class_docker_image => assignment_service.class_docker_image(class_id).await?,
             error => "",
             class => class,
             form_action => format!("/ui/instructors/classes/{class_id}/edit"),
@@ -415,6 +417,41 @@ pub async fn edit_class_page(
         },
     )?;
     Ok((token, Html(html)).into_response())
+}
+
+#[derive(serde::Deserialize)]
+pub struct ClassDockerForm {
+    authenticity_token: String,
+    image: String,
+}
+
+pub async fn save_class_docker_default(
+    Path(class_id): Path<Uuid>,
+    State(assignment_service): State<Arc<dyn AssignmentServiceTrait>>,
+    State(class_service): State<Arc<dyn ClassServiceTrait>>,
+    Extension(claims): Extension<Claims>,
+    token: CsrfToken,
+    Form(form): Form<ClassDockerForm>,
+) -> Result<Redirect, AppError> {
+    if !matches!(claims.user_role, UserRole::Instructor | UserRole::Admin)
+        || token.verify(&form.authenticity_token).is_err()
+    {
+        return Err(AppError::Forbidden);
+    }
+    let class = class_service
+        .find_by_id(class_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Class not found".into()))?;
+    if !matches!(claims.user_role, UserRole::Admin) && class.owner_id != Some(claims.sub) {
+        return Err(AppError::Forbidden);
+    }
+    let image = libgrader::grading::instructor_setup::optional_image(&form.image)?;
+    assignment_service
+        .save_class_docker_image(class_id, image)
+        .await?;
+    Ok(Redirect::to(&format!(
+        "/ui/instructors/classes/{class_id}/edit#docker-default"
+    )))
 }
 
 #[derive(serde::Deserialize)]
@@ -635,9 +672,16 @@ pub async fn edit_assignment_page(
         .authenticity_token()
         .map_err(|_| AppError::InternalError)?;
 
+    let repository_setup = assignment_service.repository_setup(assignment_id).await?;
+    let class_docker_image = assignment_service.class_docker_image(class.id).await?;
+    let mapping_text = repository_setup.as_ref().map(|setup| setup.mapping_text());
+
     let html = render_template(
         "assignments/create_assignment.html",
         context! {
+            repository_setup => repository_setup,
+            class_docker_image => class_docker_image,
+            mapping_text => mapping_text,
             title => "Edit Assignment",
             error => "",
             assignment => assignment,
@@ -657,6 +701,70 @@ pub async fn edit_assignment_page(
         },
     )?;
     Ok((token, Html(html)).into_response())
+}
+
+#[derive(serde::Deserialize)]
+pub struct RepositorySetupForm {
+    authenticity_token: String,
+    github_repository: String,
+    commit_sha: String,
+    docker_image: String,
+    test_target: String,
+    file_mappings: String,
+}
+
+pub async fn save_assignment_repository_setup(
+    Path(assignment_id): Path<Uuid>,
+    State(assignment_service): State<Arc<dyn AssignmentServiceTrait>>,
+    State(class_service): State<Arc<dyn ClassServiceTrait>>,
+    Extension(claims): Extension<Claims>,
+    token: CsrfToken,
+    Form(form): Form<RepositorySetupForm>,
+) -> Result<Redirect, AppError> {
+    if token.verify(&form.authenticity_token).is_err() {
+        return Err(AppError::Forbidden);
+    }
+    let class_id =
+        check_grading_access(assignment_id, &claims, &assignment_service, &class_service).await?;
+    let mut setup = libgrader::grading::instructor_setup::RepositorySetup::parse(
+        &form.github_repository,
+        &form.commit_sha,
+        &form.docker_image,
+        &form.test_target,
+        &form.file_mappings,
+    )?;
+    super::github_verification::verify(class_id, &setup).await?;
+    setup.verified_at = Some(Utc::now());
+    assignment_service
+        .save_repository_setup(assignment_id, setup)
+        .await?;
+    Ok(Redirect::to(&format!(
+        "/ui/instructors/assignments/{assignment_id}/edit#grading"
+    )))
+}
+
+async fn check_grading_access(
+    assignment_id: Uuid,
+    claims: &Claims,
+    assignment_service: &Arc<dyn AssignmentServiceTrait>,
+    class_service: &Arc<dyn ClassServiceTrait>,
+) -> Result<Uuid, AppError> {
+    if !matches!(claims.user_role, UserRole::Instructor | UserRole::Admin) {
+        return Err(AppError::Forbidden);
+    }
+    let assignment = assignment_service
+        .find_by_id(assignment_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Assignment not found".into()))?;
+    let class = class_service
+        .find_by_id(assignment.class_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Class not found".into()))?;
+    if !matches!(claims.user_role, UserRole::Admin) && class.owner_id != Some(claims.sub) {
+        return Err(AppError::Forbidden);
+    }
+
+    Ok(class.id)
 }
 
 pub async fn instructor_student_submission_history_page(
@@ -718,6 +826,9 @@ pub async fn instructor_student_submission_history_page(
         })
         .collect::<Vec<_>>();
 
+    let grading_results = assignment_service
+        .grading_results(assignment_id, student_id, false)
+        .await?;
     let html = render_template(
         "assignments/instructor_submission_history.html",
         context! {
@@ -725,6 +836,7 @@ pub async fn instructor_student_submission_history_page(
             class => class,
             assignment => assignment,
             student => student,
+            grading_results => grading_results,
             submissions => submissions,
             default_due_at => assignment.due_at,
             effective_due_at => assignment.effective_due_at.or(assignment.due_at),

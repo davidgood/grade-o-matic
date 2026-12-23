@@ -5,6 +5,8 @@ use super::model::{
 use crate::domains::assignments::dto::assignment_dto::{
     CreateAssignmentDto, UpdateAssignmentDto, UpsertStudentAssignmentExtensionDto,
 };
+use crate::grading::instructor_setup::RepositorySetup;
+use crate::grading::{GradingConfig, GradingResult, PythonSuite};
 use async_trait::async_trait;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -34,6 +36,79 @@ pub trait AssignmentRepositoryTrait: Send + Sync {
         id: Uuid,
         student_id: Uuid,
     ) -> Result<Option<Assignment>, sqlx::Error>;
+    async fn class_docker_image(&self, _class_id: Uuid) -> Result<Option<String>, sqlx::Error> {
+        Ok(None)
+    }
+    async fn save_class_docker_image(
+        &self,
+        _class_id: Uuid,
+        _image: Option<String>,
+    ) -> Result<(), sqlx::Error> {
+        Err(sqlx::Error::RowNotFound)
+    }
+    async fn repository_setup(
+        &self,
+        _assignment_id: Uuid,
+    ) -> Result<Option<RepositorySetup>, sqlx::Error> {
+        Ok(None)
+    }
+    async fn save_repository_setup(
+        &self,
+        _assignment_id: Uuid,
+        _setup: RepositorySetup,
+    ) -> Result<(), sqlx::Error> {
+        Err(sqlx::Error::RowNotFound)
+    }
+
+    async fn grading_config(
+        &self,
+        _assignment_id: Uuid,
+    ) -> Result<Option<GradingConfig>, sqlx::Error> {
+        Ok(None)
+    }
+
+    async fn save_grading_suite(
+        &self,
+        _assignment_id: Uuid,
+        _suite: PythonSuite,
+    ) -> Result<(), sqlx::Error> {
+        Err(sqlx::Error::RowNotFound)
+    }
+
+    async fn set_grading_enabled(
+        &self,
+        _assignment_id: Uuid,
+        _enabled: bool,
+    ) -> Result<bool, sqlx::Error> {
+        Ok(false)
+    }
+
+    async fn grading_results(
+        &self,
+        _assignment_id: Uuid,
+        _student_id: Uuid,
+        _reference_run: bool,
+    ) -> Result<Vec<GradingResult>, sqlx::Error> {
+        Ok(Vec::new())
+    }
+
+    async fn submit_files(
+        &self,
+        assignment_id: Uuid,
+        submitter: Uuid,
+        file_ids: &[Uuid],
+        reference_run: bool,
+    ) -> Result<(), sqlx::Error> {
+        if reference_run {
+            return Err(sqlx::Error::RowNotFound);
+        }
+        for file_id in file_ids {
+            self.add_attachment(assignment_id, *file_id, submitter)
+                .await?;
+        }
+        Ok(())
+    }
+
     async fn list_attachments(
         &self,
         assignment_id: Uuid,

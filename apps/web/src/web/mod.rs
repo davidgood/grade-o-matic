@@ -5,7 +5,9 @@ use once_cell::sync::Lazy;
 use crate::common::error::AppError;
 
 pub mod assignments;
+mod github_verification;
 pub mod handlers;
+
 pub mod htmx;
 mod instructors;
 pub mod routes;
@@ -30,6 +32,16 @@ fn build_embedded_environment() -> Environment<'static> {
     let mut env = Environment::new();
     env.add_template("layouts/base.html", embedded_template!("layouts/base.html"))
         .expect("Failed to register layouts/base.html");
+    env.add_template(
+        "layouts/_toast.html",
+        embedded_template!("layouts/_toast.html"),
+    )
+    .expect("register toast template");
+    env.add_template(
+        "layouts/_field_help.html",
+        embedded_template!("layouts/_field_help.html"),
+    )
+    .expect("register field help template");
     env.add_template("index.html", embedded_template!("index.html"))
         .expect("Failed to register index.html");
     env.add_template("login.html", embedded_template!("login.html"))

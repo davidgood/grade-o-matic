@@ -1,3 +1,5 @@
+use crate::grading::instructor_setup::RepositorySetup;
+use crate::grading::{GradingConfig, GradingResult, PythonSuite};
 use std::sync::Arc;
 
 use crate::common::error::AppError;
@@ -173,6 +175,90 @@ where
                 tracing::error!("Error deleting student assignment extension: {err}");
                 AppError::DatabaseError(err)
             })
+    }
+
+    async fn class_docker_image(&self, class_id: Uuid) -> Result<Option<String>, AppError> {
+        Ok(self.repository.class_docker_image(class_id).await?)
+    }
+
+    async fn save_class_docker_image(
+        &self,
+        class_id: Uuid,
+        image: Option<String>,
+    ) -> Result<(), AppError> {
+        Ok(self
+            .repository
+            .save_class_docker_image(class_id, image)
+            .await?)
+    }
+
+    async fn repository_setup(
+        &self,
+        assignment_id: Uuid,
+    ) -> Result<Option<RepositorySetup>, AppError> {
+        Ok(self.repository.repository_setup(assignment_id).await?)
+    }
+
+    async fn save_repository_setup(
+        &self,
+        assignment_id: Uuid,
+        setup: RepositorySetup,
+    ) -> Result<(), AppError> {
+        Ok(self
+            .repository
+            .save_repository_setup(assignment_id, setup)
+            .await?)
+    }
+
+    async fn grading_config(&self, assignment_id: Uuid) -> Result<Option<GradingConfig>, AppError> {
+        Ok(self.repository.grading_config(assignment_id).await?)
+    }
+
+    async fn save_grading_suite(
+        &self,
+        assignment_id: Uuid,
+        suite: PythonSuite,
+    ) -> Result<(), AppError> {
+        Ok(self
+            .repository
+            .save_grading_suite(assignment_id, suite)
+            .await?)
+    }
+
+    async fn set_grading_enabled(
+        &self,
+        assignment_id: Uuid,
+        enabled: bool,
+    ) -> Result<bool, AppError> {
+        Ok(self
+            .repository
+            .set_grading_enabled(assignment_id, enabled)
+            .await?)
+    }
+
+    async fn grading_results(
+        &self,
+        assignment_id: Uuid,
+        student_id: Uuid,
+        reference_run: bool,
+    ) -> Result<Vec<GradingResult>, AppError> {
+        Ok(self
+            .repository
+            .grading_results(assignment_id, student_id, reference_run)
+            .await?)
+    }
+
+    async fn submit_files(
+        &self,
+        assignment_id: Uuid,
+        submitter: Uuid,
+        file_ids: &[Uuid],
+        reference_run: bool,
+    ) -> Result<(), AppError> {
+        Ok(self
+            .repository
+            .submit_files(assignment_id, submitter, file_ids, reference_run)
+            .await?)
     }
 
     async fn attach_file(

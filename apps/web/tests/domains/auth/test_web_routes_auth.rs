@@ -417,6 +417,44 @@ impl AssignmentServiceTrait for FakeAssignmentService {
         Ok(vec![])
     }
 
+    async fn class_docker_image(&self, _class_id: Uuid) -> Result<Option<String>, AppError> {
+        Ok(Some("mcr.microsoft.com/dotnet/sdk:11.0".into()))
+    }
+
+    async fn repository_setup(
+        &self,
+        _assignment_id: Uuid,
+    ) -> Result<Option<libgrader::grading::instructor_setup::RepositorySetup>, AppError> {
+        libgrader::grading::instructor_setup::RepositorySetup::parse(
+            "teaching/cs111",
+            "0123456789abcdef0123456789abcdef01234567",
+            "",
+            "tests/Banking.Tests.csproj",
+            "BankAccount.cs -> src/Banking/BankAccount.cs",
+        )
+        .map(Some)
+    }
+
+    async fn grading_results(
+        &self,
+        assignment_id: Uuid,
+        student_id: Uuid,
+        reference_run: bool,
+    ) -> Result<Vec<libgrader::grading::GradingResult>, AppError> {
+        if !reference_run
+            && student_id == enrolled_student_id()
+            && [student_assignment_id(), instructor_assignment_id()].contains(&assignment_id)
+        {
+            return Ok(vec![libgrader::grading::GradingResult {
+                submitted_at: Utc::now(),
+                status: "completed".to_string(),
+                result_summary: Some("1 of 2 tests passed.".to_string()),
+                filenames: vec!["main.py".to_string(), "helper.py".to_string()],
+            }]);
+        }
+        Ok(Vec::new())
+    }
+
     async fn list_student_submission_history(
         &self,
         _assignment_id: Uuid,
@@ -1150,6 +1188,8 @@ async fn students_assignment_detail_page_allows_student_role() {
     let html = body_to_string(response.into_body()).await;
     assert!(html.contains("Assignment Details"));
     assert!(html.contains("Submit Assignment"));
+    assert!(html.contains("1 of 2 tests passed."));
+    assert!(html.contains("main.py, helper.py"));
 }
 
 #[tokio::test]
@@ -1512,6 +1552,16 @@ async fn edit_assignment_page_happy_path_renders_form() {
     let html = body_to_string(response.into_body()).await;
     assert!(html.contains("Edit Assignment"));
     assert!(html.contains("Midterm Project"));
+    let preview_html = html
+        .replace("&#x2f;", "/")
+        .replace("&#x2F;", "/")
+        .replace("&#47;", "/");
+    assert!(html.contains("Saved setup preview"));
+    assert!(preview_html.contains("teaching/cs111/tree/0123456789abcdef0123456789abcdef01234567"));
+    assert!(
+        preview_html.contains("<code>mcr.microsoft.com/dotnet/sdk:11.0</code> (class default)")
+    );
+    assert!(preview_html.contains("<code>src/Banking/BankAccount.cs</code>"));
     assert!(html.contains("Student Extensions"));
     assert!(html.contains("Save Extension"));
     assert!(
@@ -1547,6 +1597,8 @@ async fn instructor_submission_history_page_renders_for_owner() {
     assert!(html.contains("Submission History"));
     assert!(html.contains("student01"));
     assert!(html.contains("submission-v2.rs"));
+    assert!(html.contains("1 of 2 tests passed."));
+    assert!(html.contains("main.py, helper.py"));
     assert!(html.contains("completed"));
     assert!(html.contains("submission-v1.rs"));
     assert!(html.contains("failed"));

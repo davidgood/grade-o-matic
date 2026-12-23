@@ -473,7 +473,7 @@ async fn insert_user(pool: &PgPool, username: &str, role: &str) -> Uuid {
     sqlx::query(
         r#"
         INSERT INTO users (id, username, email, user_role, created_by, modified_by)
-        VALUES ($1, $2, $3, $4, NULL, NULL)
+        VALUES ($1, $2, $3, $4::text::user_role_enum, NULL, NULL)
         "#,
     )
     .bind(id)
@@ -1099,4 +1099,222 @@ async fn find_update_and_delete_return_database_error_or_not_found_paths() {
             .expect_err("delete should be not found"),
         AppError::NotFound(_)
     ));
+}
+
+#[tokio::test]
+async fn db_python_grading_requires_reference_and_queues_one_job_per_attempt() {
+    let Some(pool) = maybe_setup_db().await else {
+        return;
+    };
+    let service = create_assignment_service(pool.clone());
+    let instructor = insert_user(&pool, &unique_username("grading_instructor"), "instructor").await;
+    let student = insert_user(&pool, &unique_username("grading_student"), "student").await;
+    let class_id = insert_class(&pool, instructor, "Python").await;
+    let assignment = service
+        .create(CreateAssignmentDto {
+            class_id,
+            title: "Square a number".to_string(),
+            description: None,
+            due_at: None,
+            deadline_type: AssignmentDeadlineType::SoftDeadline,
+            points: None,
+            modified_by: instructor,
+        })
+        .await
+        .unwrap();
+
+    fn suite(expected: &str) -> libgrader::grading::PythonSuite {
+        libgrader::grading::PythonSuite {
+            entrypoint: "main.py".to_string(),
+            cases: vec![libgrader::grading::PythonCase {
+                stdin: "3\n".to_string(),
+                stdout: expected.to_string(),
+            }],
+        }
+    }
+
+    service
+        .save_grading_suite(assignment.id, suite("9\n"))
+        .await
+        .unwrap();
+    assert!(
+        !service
+            .set_grading_enabled(assignment.id, true)
+            .await
+            .unwrap()
+    );
+    let reference_file = insert_uploaded_file(&pool, instructor, "main.py").await;
+    service
+        .submit_files(assignment.id, instructor, &[reference_file], true)
+        .await
+        .unwrap();
+    assert!(
+        service
+            .list_attachments(assignment.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    sqlx::query(
+        "UPDATE grading_jobs SET status = 'completed', completed_at = NOW(),
+             all_tests_passed = true, runtime_image = 'approved-image'
+         WHERE assignment_id = $1 AND reference_run",
+    )
+    .bind(assignment.id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(
+        service
+            .set_grading_enabled(assignment.id, true)
+            .await
+            .unwrap()
+    );
+    let files = [
+        insert_uploaded_file(&pool, student, "main.py").await,
+        insert_uploaded_file(&pool, student, "helper.py").await,
+    ];
+    service
+        .submit_files(assignment.id, student, &files, false)
+        .await
+        .unwrap();
+    service
+        .submit_files(assignment.id, student, &files, false)
+        .await
+        .unwrap();
+    let results = service
+        .grading_results(assignment.id, student, false)
+        .await
+        .unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].filenames, ["helper.py", "main.py"]);
+    assert!(
+        service
+            .grading_results(assignment.id, instructor, false)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    service
+        .save_grading_suite(assignment.id, suite("different\n"))
+        .await
+        .unwrap();
+    assert!(
+        !service
+            .grading_config(assignment.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .enabled
+    );
+    assert!(
+        !service
+            .set_grading_enabled(assignment.id, true)
+            .await
+            .unwrap()
+    );
+    let runtime_and_suite: (String, sqlx::types::Json<libgrader::grading::PythonSuite>) =
+        sqlx::query_as("SELECT runtime_image, suite FROM grading_jobs WHERE assignment_id = $1 AND NOT reference_run")
+            .bind(assignment.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(runtime_and_suite.0, "approved-image");
+    assert_eq!(runtime_and_suite.1.cases[0].stdout, "9\n");
+}
+
+#[tokio::test]
+async fn db_instructor_repository_setup_saves_defaults_overrides_and_mappings() {
+    let Some(pool) = maybe_setup_db().await else {
+        return;
+    };
+    let service = create_assignment_service(pool.clone());
+    let instructor = insert_user(&pool, &unique_username("setup_instructor"), "instructor").await;
+    let class_id = insert_class(&pool, instructor, "CS 111").await;
+    let assignment = service
+        .create(CreateAssignmentDto {
+            class_id,
+            title: "Bank account".to_owned(),
+            description: None,
+            due_at: None,
+            deadline_type: AssignmentDeadlineType::SoftDeadline,
+            points: None,
+            modified_by: instructor,
+        })
+        .await
+        .unwrap();
+
+    let class_image = "mcr.microsoft.com/dotnet/sdk:11.0";
+    service
+        .save_class_docker_image(class_id, Some(class_image.into()))
+        .await
+        .unwrap();
+    assert_eq!(
+        service
+            .class_docker_image(class_id)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some(class_image)
+    );
+
+    let commit = "0123456789abcdef0123456789abcdef01234567";
+    for image in ["", "eclipse-temurin:21-jdk"] {
+        let mut setup = libgrader::grading::instructor_setup::RepositorySetup::parse(
+            "teacher/cs111",
+            commit,
+            image,
+            "tests",
+            "student/ -> src/",
+        )
+        .unwrap();
+        setup.verified_at = Some(chrono::Utc::now());
+        service
+            .save_repository_setup(assignment.id, setup)
+            .await
+            .unwrap();
+        let saved = service
+            .repository_setup(assignment.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(saved.github_repository, "teacher/cs111");
+        assert_eq!(saved.commit_sha, commit);
+        assert!(saved.verified_at.is_some());
+        assert_eq!(
+            saved.docker_image.as_deref(),
+            (!image.is_empty()).then_some(image)
+        );
+        assert_eq!(saved.mapping_text(), "student/ -> src/");
+    }
+
+    assert!(
+        service
+            .grading_results(assignment.id, instructor, true)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    service
+        .save_class_docker_image(class_id, None)
+        .await
+        .unwrap();
+    assert!(
+        service
+            .class_docker_image(class_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        service
+            .repository_setup(assignment.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .docker_image
+            .as_deref(),
+        Some("eclipse-temurin:21-jdk")
+    );
 }
