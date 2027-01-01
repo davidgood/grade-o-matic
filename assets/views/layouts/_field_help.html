@@ -1,0 +1,20 @@
+{# A label with its help in a tooltip. Set `field`, `label` and `help` first. #}
+<div class="field-heading">
+    <div class="field-help"
+         x-data="{ hovering: false, focused: false, pinned: false, dismissed: false }"
+         @mouseenter="hovering = true; dismissed = false"
+         @mouseleave="hovering = false"
+         @click.outside="pinned = false"
+         @keydown.escape.window="pinned = false; dismissed = true">
+        <label for="{{ field }}" class="text-sm font-medium text-slate-700">{{ label }}</label>
+        <button type="button" class="field-help-button" x-cloak
+                aria-label="Help for {{ label }}" aria-describedby="{{ field }}-help"
+                @focus="focused = true; dismissed = false"
+                @blur="focused = false"
+                @click="pinned = !pinned; dismissed = !pinned">
+            <span aria-hidden="true">?</span>
+        </button>
+        <span class="app-tooltip field-help-tooltip" id="{{ field }}-help" role="tooltip" x-cloak
+              x-show="(hovering || focused || pinned) && !dismissed">{{ help }}</span>
+    </div>
+</div>

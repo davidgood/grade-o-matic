@@ -1,0 +1,14 @@
+{% if grading_results %}
+<section class="data-panel space-y-3">
+    <h2 class="text-xl font-semibold">Autograding Results</h2>
+    <ul class="space-y-2 text-sm">
+        {% for result in grading_results %}
+        <li>
+            <strong>{{ result.status }}</strong>
+            {% if result.summary %}<span>{{ result.summary }}</span>{% endif %}
+            <span class="text-slate-500">({{ result.file_names }}, {{ result.submitted_at }})</span>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}

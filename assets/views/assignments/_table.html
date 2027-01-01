@@ -1,0 +1,47 @@
+<div class="space-y-3">
+    <div class="flex items-center justify-between">
+        <h2 class="text-xl font-semibold">Assignment List</h2>
+        <span class="item-count">{{ assignments | length }} assignment{{ assignments | length | pluralize }}</span>
+    </div>
+
+    <div class="table-frame rounded-lg border border-slate-200">
+        <table aria-label="Assignments" class="table table-hover table-wide divide-y divide-slate-200 text-sm">
+            <thead>
+            <tr>
+                <th scope="col" class="text-left">Class</th>
+                <th scope="col" class="text-left">Title</th>
+                <th scope="col" class="text-left">Description</th>
+                <th scope="col" class="text-left">Due Date</th>
+                <th scope="col" class="text-center">Points</th>
+                <th scope="col" class="text-center">Actions</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+            {% for assignment in assignments %}
+            <tr>
+                <td class="font-medium text-slate-900">{{ assignment.class_title }}</td>
+                <td class="text-slate-700">{{ assignment.title }}</td>
+                <td class="text-slate-700">{% if assignment.description %}{{ assignment.description }}{% else %}-{% endif %}</td>
+                <td class="text-slate-700">
+                    {% if assignment.due_at %}
+                    {{ assignment.due_at }}
+                    <div class="text-xs text-slate-500 mt-1">{{ assignment.deadline }}</div>
+                    {% else %}-{% endif %}
+                </td>
+                <td class="text-center text-slate-700">{% if assignment.points is none %}-{% else %}{{ assignment.points }}{% endif %}</td>
+                <td class="text-center">
+                    {% if assignment.can_manage %}
+                    <a class="row-action row-action-prominent"
+                       href="/ui/instructors/assignments/{{ assignment.pid }}/edit">Edit</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" class="text-center text-slate-500">No assignments found.</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

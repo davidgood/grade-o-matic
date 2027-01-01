@@ -1,0 +1,14 @@
+mod admin_users;
+mod assignments;
+mod auth;
+mod class_memberships;
+mod classes;
+mod files;
+mod github;
+mod grading;
+mod instructor_pages;
+mod page;
+mod prepare_data;
+mod sessions;
+mod student_pages;
+mod users;

@@ -1,0 +1,37 @@
+---
+- id: 1
+  pid: 40000000-0000-0000-0000-000000000001
+  class_id: 1
+  title: Ownership and Borrowing
+  description: "Practice references, lifetimes, and ownership transfer."
+  due_at: "2027-02-01T23:59:00Z"
+  deadline_type: SoftDeadline
+  points: 100
+  created_by: 4
+  modified_by: 4
+  created_at: "2026-12-31T12:00:00Z"
+  updated_at: "2026-12-31T12:00:00Z"
+- id: 2
+  pid: 40000000-0000-0000-0000-000000000002
+  class_id: 1
+  title: Error Handling
+  description: "Build a CLI with robust Result-based error handling."
+  due_at: "2027-02-15T23:59:00Z"
+  deadline_type: SoftDeadline
+  points: 50
+  created_by: 4
+  modified_by: 4
+  created_at: "2026-12-31T12:00:00Z"
+  updated_at: "2026-12-31T12:00:00Z"
+- id: 3
+  pid: 40000000-0000-0000-0000-000000000003
+  class_id: 2
+  title: HTTP Middleware
+  description: "Implement request logging and auth middleware in Axum."
+  due_at: "2027-02-08T23:59:00Z"
+  deadline_type: SoftDeadline
+  points: 100
+  created_by: 4
+  modified_by: 4
+  created_at: "2026-12-31T12:00:00Z"
+  updated_at: "2026-12-31T12:00:00Z"

@@ -1,28 +1,10 @@
-# VCS
-.git
-.gitignore
-.github
-
-# Rust build artifacts
-apps/web/target
-
-# IDE/editor
-.idea
-.vscode
-
-# Local environment/secrets
-.env
-.env.*
-!.env.example
-
-# Caches and temp files
-apps/web/.sass-cache
-*.log
-*.tmp
-*.swp
-.DS_Store
-
-# Test/build outputs not needed in image context
-coverage
-dist
-tmp
+# Everything except what the build needs, so nothing private gets in by accident.
+*
+!Cargo.toml
+!Cargo.lock
+!src
+!migration
+!assets
+!config/production.yaml
+!config/grader.yaml
+**/target

@@ -1,170 +1,164 @@
 # grade-o-matic
 
-Grade-O-Matic is a classroom management and grading platform built with Rust and Axum.
-It includes JWT-based auth, role-aware UI pages, and server-rendered templates with Minijinja.
+Classroom management and automatic grading: instructors run classes and hand out
+assignments, students hand in work, and a separate worker grades it in Docker.
 
-Inspired by CMU's [autolab project](https://github.com/autolab/Autolab) (which seems abandoned) and GitHub classrooms.
+Inspired by CMU's [autolab project](https://github.com/autolab/Autolab) and
+GitHub classrooms. This is a **work in progress**.
 
-This was born with some custom Python scripts I wrote to fetch student code from GitHub classrooms,
-then compile (for compiled code) and run unit and integration tests. They've been working well for me,
-but I wanted to try something new.
+Built with [Loco](https://loco.rs) (Axum, SeaORM and Tera), PostgreSQL, HTMX,
+Alpine.js and SCSS. Working on the code? Start with [AGENTS.md](AGENTS.md).
 
-I wanted to evolve the "project" and improve my Rust skills while also adding features that I use in my own classroom.
+## Run it locally
 
-I bootstrapped this project with [clean-axum-demo](https://github.com/sukjaelee/clean_axum_demo) as it seemed
-to be a good starting point with an architecture very close to how I would design a layered web app, thus I can
-understand it better. My background is primarily C, C++, C#, and Python.
+You need Rust and PostgreSQL. Set `DATABASE_URL`, or change the default in
+[config/development.yaml](config/development.yaml).
 
-## Project status
-
-This project is currently a **work in progress**. Features, routes, and data models are still evolving.
-
-## Tech stack
-
-- Rust + Axum
-- SQLx (Postgres + Migrations + offline validation)
-- Minijinja (because I know Django and it works.)
-- SCSS for styling
-- HTMX and Alpine.js
-- Docker / Docker Compose
-- PostgreSQL
-
-## How it works
-
-- API routes are mounted in [apps/web/src/app.rs](apps/web/src/app.rs), including `/auth`, `/classes`, and `/assignments`.
-- Web UI routes are defined in [apps/web/src/web/routes.rs](apps/web/src/web/routes.rs).
-- Minijinja templates live in [apps/web/templates](apps/web/templates) and are registered in [apps/web/src/web/mod.rs](apps/web/src/web/mod.rs).
-- Public static files live in [apps/web/assets/public](apps/web/assets/public) and are served at `/assets/public/…`.
-
-## Run locally
-
-1. Configure environment variables (copy `.env.example` to `.env` and adjust values).
-2. Build frontend CSS:
-
-```bash
-make css
+```sh
+cargo run -- db migrate
+cargo run -- db seed      # optional: example classes and accounts
+cargo run -- start
 ```
 
-3. Seed database:
+Then open <http://localhost:5150/ui/login>. The example accounts are `admin01`,
+`instructor01`, `ta01`, `student01` and `student02`, all with the password
+`test_password`. Never seed a server other people can reach.
 
-```bash
-make seed
+## Who can do what
+
+| Role | Can |
+|---|---|
+| Admin | manage accounts and every class |
+| Instructor | create classes, and manage the assignments, extensions, roster and results of their own |
+| TA | see the classes they assist in |
+| Student | see their classes, hand in work, and see their own results |
+
+There is no public registration: an admin creates the accounts.
+
+An assignment with a **hard cutoff** refuses work after it is due. One with a
+**soft deadline** accepts it and marks it late. An extension gives one student a
+later due time.
+
+## Grading
+
+There are two kinds of setup, and they are separate.
+
+**Python submissions** are graded automatically. Each runs in a container of its
+own with no network, a read-only disk, and limits on time, memory and processes.
+There is no page for writing these test suites yet: a setup is a row in
+`assignment_grading_configs`.
+
+**A GitHub repository** with starter code and tests can be linked under
+**Edit Assignment → Grading setup**: the repository, a full commit SHA, the test
+target, and one file mapping per line, such as
+`BankAccount.cs -> src/Banking/BankAccount.cs` or `solution/ -> src/Banking/`.
+Saving checks all of that against GitHub. Nothing runs from these setups yet.
+
+### The grading worker
+
+In development, grading happens inside the web server once
+`GRADER_SANDBOX_IMAGE` is set. In production it is a separate process, which
+should get none of the web server's secrets:
+
+```sh
+docker pull python:3.13-slim
+docker inspect --format '{{index .RepoDigests 0}}' python:3.13-slim
+
+LOCO_ENV=grader DATABASE_URL=… STORAGE_PATH=… GRADER_SANDBOX_IMAGE=python@sha256:… \
+  gom-cli start --worker=grading
 ```
 
-4. Start server:
-
-```bash
-cargo run
-```
-
-## Use Docker
-
-A Dockerfile is provided that uses `cargo-chef` to build a production-ready image.
-
-There are several docker-compose files to choose from. I already run a postgres server locally in
-a separate container, so the root docker-compose file is only the grade-o-matic app.
-
-The `docker-compose.yml` expects to find your environment variables in a `.env` file.
-
-If you already have a postgres container running, and want to use it:
-
-```bash
-  docker compose up --build
-```
-
-If you want to run the app and postgres together:
-
-```bash
-  docker compose -f docker-compose.yml up --build
-```
-
-Add `-d` to run in detached mode as a background process.
-
-With the example configuration, open the app on port 3030:
-
-- App UI: `http://localhost:3030/`
-- Login page: `http://localhost:3030/ui/login`
-- API docs: `http://localhost:3030/docs`
-- Health: `http://localhost:3030/health`
-
-## Seeded login accounts
-
-From [apps/web/db-seed/seed.sql](apps/web/db-seed/seed.sql):
-
-- `admin01` / `test_password`
-- `instructor01` / `test_password`
-- `apitest01` / `test_password`
-
-## UI auth and role behavior
-
-- Browser UI uses JWT via `auth_token` cookie.
-- Unauthenticated `/ui/*` requests redirect to `/ui/login`.
-- Admin pages (for example `/ui/admin/users`) require admin role.
-- Instructors can open **Classes** at `/ui/instructors/classes` to see the classes they own.
-- **Assignments** in the main navigation opens the instructor’s assignment list at `/ui/instructors/assignments`.
-
-## Manage assignments for a class
-
-1. Open **Classes** and select **Assignments** beside **View** and **Edit** on the class row. This jumps directly to the **Assignments** section on the class detail page.
-2. Select **Edit** next to an assignment to change its settings or manage individual student extensions.
-
-A **Hard cutoff** blocks submissions after the applicable due time. A **Soft deadline** accepts submissions after that time and marks them late. An individual extension sets a different due time for that student.
-
-### Instructor grading setup
-
-1. In **Edit Class**, save a default Docker image such as `mcr.microsoft.com/dotnet/sdk:11.0`.
-2. In **Edit Assignment → Grading setup**, enter the GitHub repository containing the starter project and tests, the full commit SHA, and the repository-relative test target. An assignment Docker override takes precedence over the class default.
-3. Add one mapping per line. For example, `BankAccount.cs -> src/Banking/BankAccount.cs` replaces one file. `solution/ -> src/Banking/` maps a directory and preserves paths relative to that directory.
-4. Select **Verify and save setup**. The app checks the commit, test target, and mapping destinations against GitHub before saving, then shows the effective image and mapping table.
-
-GitHub verification reads commit and tree metadata. A setup saved before this check was introduced remains pending until it is verified and saved again. Verification needs a complete GitHub tree and does not check Docker image availability or queue grading jobs.
+It must see the same `STORAGE_PATH` as the web server; reading is enough. Work
+whose worker died is graded again after 15 minutes.
 
 ### Private GitHub repositories
 
-**Server setup**. From the repository root, run `sqlx migrate run --source apps/web/migrations`. Generate a 32-byte key once with `openssl rand -base64 32`. Store the result as `GRADER_GITHUB_ENCRYPTION_KEY` in the web service's secret manager or web-only environment, then restart the web service. Use HTTPS for the instructor UI. Keep the key out of source control, database backups, shared dotenv files and grading workers.
+Instructors save their own token under **GitHub** in the menu: a
+[fine-grained token](https://github.com/settings/personal-access-tokens/new)
+with read-only **Contents** access to the repositories they use. Removing it here
+does not revoke it on GitHub.
 
-All web instances must share the same persistent key. Without it, personal token storage is disabled. A malformed key prevents startup. If the key is lost or replaced, instructors must reconnect unless the old key is restored. The web server encrypts tokens with AES-256-GCM and binds each token to the instructor's user ID.
+Saving tokens needs `GRADER_GITHUB_ENCRYPTION_KEY`, created once with
+`openssl rand -base64 32` and shared by every web server. Keep the key out of
+source control, database backups, shared dotenv files and grading workers. If it
+is lost, instructors have to enter their tokens again.
 
-**Instructor setup**. Open **Instructors → GitHub Integration**. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with your organization as resource owner, select the assignment repositories and grant **Contents** read-only access. The organization may require approval. Paste the token and select **Verify and Save Token**. **Test Connection** checks your GitHub identity. Saving grading setup checks access to the selected repository. Removing a saved token deletes the local copy. Revoke it separately on GitHub.
+Without a saved token, `GRADER_GITHUB_TOKEN` is used, but only for the
+repositories listed for the class in `GRADER_GITHUB_CLASS_REPOSITORIES`:
+`{"<class id>": ["owner/repository"]}`. All others are checked anonymously.
 
-Verification uses only the signed-in instructor's personal token when present. If GitHub rejects it, replace or remove it. Without a personal token, the web app uses `GRADER_GITHUB_TOKEN` only for pairs listed in `GRADER_GITHUB_CLASS_REPOSITORIES`, a JSON object mapping class UUIDs to arrays of authorized `owner/repository` names. Other repositories are checked anonymously.
+## Production
 
-## Frontend styles (SCSS)
+Set `LOCO_ENV=production` and run `gom-cli start --server-and-worker`; without
+the worker, no mail is sent. Put a reverse proxy with HTTPS in front of it.
 
-SCSS sources live in `apps/web/scss/` and compile to `apps/web/assets/public/grade-o-matic.min.css`, served at:
+| Variable | |
+|---|---|
+| `DATABASE_URL` | PostgreSQL. Migrations run at startup unless `DB_AUTO_MIGRATE=false` |
+| `HOST` | the public address, used in mail |
+| `JWT_SECRET`, `SESSION_SECRET` | a different random value each: `openssl rand -base64 48` |
+| `STORAGE_PATH` | where uploads are kept; back it up with the database |
+| `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP with TLS; `MAILER_PORT` defaults to 587 |
+| `GRADER_GITHUB_*` | optional, see above |
+| `PORT`, `BINDING`, `LOG_LEVEL`, `UPLOAD_MAX_BYTES`, `DB_*` | optional, see [config/production.yaml](config/production.yaml) |
 
-- `/assets/public/grade-o-matic.min.css`
+Create the first admin once the server has started:
 
-Build styles:
-
-```bash
-make css
+```sh
+gom-cli task user:create username:boss name:"The Boss" email:boss@example.com \
+  password:"…" role:admin
 ```
 
-## Database seeding
+### Docker
 
-Seed using `DATABASE_URL`:
-
-```bash
-make seed
+```sh
+cp .env.example .env    # and fill it in
+docker compose up --build
 ```
 
-Seed test DB using `DATABASE_URL_TEST`:
+This runs the web server on <http://localhost:5150> against a PostgreSQL that is
+already running. Add `--profile db` before `up` for one in a container, and
+`--profile grader` for the grading worker. The first admin is
+`docker compose run --rm web task user:create …`, as above.
 
-```bash
-make seed-test
+The grading worker uses the host's Docker socket, and whoever controls that
+socket controls the host. Submissions never see it, but give the worker a machine
+of its own if you can.
+
+## JSON API
+
+Log in with `POST /api/auth/login` and send the token as
+`Authorization: Bearer …`. A token lasts 7 days, even if the password changes.
+
+| Path | |
+|---|---|
+| `/api/classes` | list, create, read, change, delete |
+| `/api/assignments` | the same; filter with `class_id` |
+| `/api/class-memberships` | the same; filter with `class_id` or `user_id` |
+| `/api/users` | the same for admins; instructors can look up students and TAs; filter with `username` or `email` |
+| `/api/files/{id}` | download |
+
+Every `id` is a UUID. Lists take `page` and `page_size`. The request and response
+types are in [src/dtos](src/dtos); `cargo run -- routes` lists every route.
+
+## Development
+
+```sh
+cargo fmt --all
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
-## CI environment contract
+Tests erase their database, which is the one in
+[config/test.yaml](config/test.yaml) unless `DATABASE_URL` is set. One more test
+runs real submissions in Docker:
 
-CI is configured to run without relying on a local `.env` file. The workflow sets:
+```sh
+GRADER_SANDBOX_IMAGE=python@sha256:… cargo test -- --ignored
+```
 
-- `SQLX_OFFLINE=true`
-- `JWT_SECRET_KEY=ci-test-jwt-secret`
-- `OIDC_ENABLED=false`
+After changing `assets/scss`, rebuild the stylesheet:
 
-Notes:
-
-- `SQLX_OFFLINE=true` prevents SQLx compile-time DB lookups during CI builds.
-- `JWT_SECRET_KEY` ensures JWT-dependent tests and middleware initialize.
-- `OIDC_ENABLED=false` avoids OIDC config failures when vars are not provided.
+```sh
+sass assets/scss/app.scss assets/static/grade-o-matic.min.css --style=compressed
+```

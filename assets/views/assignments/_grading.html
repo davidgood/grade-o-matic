@@ -1,0 +1,80 @@
+<section id="grading" class="data-panel space-y-3">
+    <header class="space-y-2">
+        <h2 class="text-xl font-semibold">Grading setup</h2>
+        <p class="text-sm text-slate-600">Point to the instructor repository containing the starter project and tests. Saving verifies the pinned commit and paths with GitHub without downloading project files or running tests.</p>
+        {% if current_user.role == "instructor" %}
+        <p class="text-sm text-slate-600">Using a private repository? <a href="/ui/instructors/settings/github"><u>Manage your GitHub connection</u></a>.</p>
+        {% endif %}
+    </header>
+    <form method="post" action="{{ url }}/grading" class="space-y-3">
+        <div class="space-y-2">
+            {% set field = "github_repository" %}{% set label = "GitHub repository" %}
+            {% set help = "Use the instructor repository that contains the starter project and tests. Copy its main GitHub page URL, or enter owner/repository." %}
+            {% include "layouts/_field_help.html" %}
+            <input id="github_repository" name="github_repository" required maxlength="180" class="auth-input"
+                   value="{{ grading.github_repository }}" placeholder="owner/repository"/>
+        </div>
+        <div class="space-y-2">
+            {% set field = "commit_sha" %}{% set label = "Full commit SHA" %}
+            {% set help = "On the repository’s Code page, open the commit history and select the revision you want. Copy the full 40-character ID after /commit/ in the address bar. It pins the exact files used for this assignment." %}
+            {% include "layouts/_field_help.html" %}
+            <input id="commit_sha" name="commit_sha" required minlength="40" maxlength="40" pattern="[0-9a-fA-F]{40}"
+                   class="auth-input font-mono" value="{{ grading.commit_sha }}"/>
+        </div>
+        <div class="space-y-2">
+            {% set field = "docker_image" %}{% set label = "Assignment Docker image override" %}
+            {% set help = "Set this only if the assignment needs a different runtime or SDK. For example, use a Java image for one assignment in a C# class." %}
+            {% include "layouts/_field_help.html" %}
+            <input id="docker_image" name="docker_image" maxlength="255" class="auth-input" value="{{ grading.docker_image }}"/>
+            <p class="text-xs text-slate-500">Leave blank to inherit {% if class.docker_image %}<code>{{ class.docker_image }}</code>{% else %}the class default. A class image has yet to be set{% endif %}.</p>
+        </div>
+        <div class="space-y-2">
+            {% set field = "test_target" %}{% set label = "Test project or directory in the repository" %}
+            {% set help = "Enter the path from the top of the pinned repository to the project or directory containing the tests. For example, tests/Banking.Tests/Banking.Tests.csproj." %}
+            {% include "layouts/_field_help.html" %}
+            <input id="test_target" name="test_target" required maxlength="512" class="auth-input"
+                   value="{{ grading.test_target }}" placeholder="tests/Banking.Tests/Banking.Tests.csproj"/>
+        </div>
+        <div class="space-y-2">
+            {% set field = "file_mappings" %}{% set label = "Student file mappings" %}
+            {% set help = "The left side is the path students submit. The right side is the existing repository path it replaces, for example BankAccount.cs -> src/Banking/BankAccount.cs." %}
+            {% include "layouts/_field_help.html" %}
+            <p class="text-xs text-slate-500">Enter one student path and repository destination per line. End both paths with a slash to map a directory.</p>
+            <textarea id="file_mappings" name="file_mappings" rows="5" required class="auth-input font-mono"
+                      placeholder="BankAccount.cs -> src/Banking/BankAccount.cs">{{ grading.file_mappings }}</textarea>
+        </div>
+        <button type="submit" class="btn-solid theme-primary">Verify and save setup</button>
+    </form>
+    {% if saved_setup %}
+    <div class="space-y-2 text-sm">
+        <h3 class="text-lg font-semibold">Saved setup preview</h3>
+        <p>Verified on GitHub {{ saved_setup.verified_at }}</p>
+        <p>Repository <a href="https://github.com/{{ saved_setup.github_repository }}/tree/{{ saved_setup.commit_sha }}"><u>{{ saved_setup.github_repository }}</u></a>
+            at <code>{{ saved_setup.commit_sha }}</code></p>
+        <p>Docker image
+            {% if saved_setup.docker_image %}<code>{{ saved_setup.docker_image }}</code> (assignment override)
+            {% elif class.docker_image %}<code>{{ class.docker_image }}</code> (class default)
+            {% else %}pending a class default or assignment override{% endif %}
+        </p>
+        <p>Test target <code>{{ saved_setup.test_target }}</code></p>
+        <div class="table-frame rounded-lg border border-slate-200">
+            <table aria-label="Student file mappings" class="table divide-y divide-slate-200 text-sm">
+                <thead>
+                <tr>
+                    <th scope="col" class="text-left">Student path</th>
+                    <th scope="col" class="text-left">Replaces in the repository</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                {% for mapping in saved_setup.mappings %}
+                <tr>
+                    <td><code>{{ mapping.source }}{% if mapping.directory %}/…{% endif %}</code></td>
+                    <td><code>{{ mapping.destination }}{% if mapping.directory %}/…{% endif %}</code></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</section>
