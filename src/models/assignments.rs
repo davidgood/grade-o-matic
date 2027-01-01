@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 
 use loco_rs::prelude::*;
-use sea_orm::{sea_query::NullOrdering, Order, QueryOrder, QuerySelect, QueryTrait};
+use sea_orm::{Order, QueryOrder, QuerySelect, QueryTrait, sea_query::NullOrdering};
 use serde::{Deserialize, Serialize};
 
 pub use super::_entities::assignments::{self, ActiveModel, Column, Entity, Model};
 use super::_entities::{assignment_student_extensions as extensions, class_memberships, classes};
-use super::{uploaded_files, AssignmentDeadlineType};
+use super::{AssignmentDeadlineType, uploaded_files};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AssignmentParams {

@@ -2,11 +2,11 @@
 //! run for anyone else. A signed-out browser is sent to the login page.
 use axum::{
     extract::FromRequestParts,
-    http::{request::Parts, StatusCode},
+    http::{StatusCode, request::Parts},
 };
 use loco_rs::{controller::ErrorDetail, prelude::*};
 
-use crate::models::{assignments, classes, users, UserRole};
+use crate::models::{UserRole, assignments, classes, users};
 
 /// Refuses a signed-in user who lacks permission.
 ///

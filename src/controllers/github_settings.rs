@@ -1,5 +1,5 @@
 //! An instructor's own GitHub token, for checking private repositories.
-use axum::http::{header::CACHE_CONTROL, HeaderValue};
+use axum::http::{HeaderValue, header::CACHE_CONTROL};
 use loco_rs::prelude::*;
 use serde::Deserialize;
 use zeroize::Zeroizing;

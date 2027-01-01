@@ -1,6 +1,6 @@
 use grade_o_matic::{
     app::App,
-    models::{class_memberships, ClassMembershipRole},
+    models::{ClassMembershipRole, class_memberships},
 };
 use loco_rs::{model::ModelError, testing::prelude::*};
 use sea_orm::IntoActiveModel;

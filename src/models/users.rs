@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
 use async_trait::async_trait;
-use chrono::{offset::Local, Duration};
+use chrono::{Duration, offset::Local};
 use loco_rs::{auth::jwt, hash, prelude::*};
 use sea_orm::{
-    sea_query::SelectStatement, QueryOrder, QuerySelect, QueryTrait, RuntimeErr, Select, SqlErr,
+    QueryOrder, QuerySelect, QueryTrait, RuntimeErr, Select, SqlErr, sea_query::SelectStatement,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Map;

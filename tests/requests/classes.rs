@@ -2,7 +2,7 @@ use axum::http::{Method, StatusCode};
 use grade_o_matic::{
     app::App,
     dtos::classes::ClassDto,
-    models::{classes, users, UserRole},
+    models::{UserRole, classes, users},
 };
 use loco_rs::{app::AppContext, testing::prelude::*};
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait, IntoActiveModel};

@@ -3,15 +3,15 @@ use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    guards::{forbidden, managed_class, Staff, Teacher},
+    guards::{Staff, Teacher, forbidden, managed_class},
     trimmed,
 };
 use crate::{
     models::{
-        assignment_attachments, assignments,
+        ClassMembershipRole, UserRole, assignment_attachments, assignments,
         class_memberships::{self, Model as Membership},
         classes::{self, ClassParams},
-        parse_docker_image, users, ClassMembershipRole, UserRole,
+        parse_docker_image, users,
     },
     views::{
         assignments::AssignmentView,

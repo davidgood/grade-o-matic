@@ -5,7 +5,7 @@ use std::{fmt::Write, path::Path as FilePath};
 use axum::{
     body::Bytes,
     extract::multipart::MultipartError,
-    http::{header, HeaderValue, StatusCode},
+    http::{HeaderValue, StatusCode, header},
 };
 use loco_rs::prelude::*;
 

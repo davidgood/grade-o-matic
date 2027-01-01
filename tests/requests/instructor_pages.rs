@@ -2,11 +2,12 @@ use axum::http::StatusCode;
 use grade_o_matic::{
     app::App,
     models::{
+        AssignmentDeadlineType, ClassMembershipRole,
         assignment_student_extensions::Model as Extension,
         assignments,
         class_memberships::Model as Membership,
         classes::{self, ClassParams},
-        users, AssignmentDeadlineType, ClassMembershipRole,
+        users,
     },
 };
 use loco_rs::testing::prelude::*;

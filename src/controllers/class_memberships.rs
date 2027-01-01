@@ -11,8 +11,9 @@ use crate::{
         common::Page,
     },
     models::{
+        ClassMembershipRole,
         class_memberships::{Column, Entity, Model},
-        classes, users, ClassMembershipRole,
+        classes, users,
     },
 };
 

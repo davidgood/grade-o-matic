@@ -3,12 +3,12 @@ use axum::http::StatusCode;
 use grade_o_matic::{
     app::App,
     models::{
+        GradingStatus,
         assignment_grading_configs::{ActiveModel, Model as Config, PythonCase, PythonSuite},
         grading_jobs::{self, Model as Job},
-        GradingStatus,
     },
 };
-use loco_rs::{app::AppContext, testing::prelude::*, TestServer};
+use loco_rs::{TestServer, app::AppContext, testing::prelude::*};
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait, IntoActiveModel};
 use serial_test::serial;
 
@@ -141,17 +141,21 @@ async fn programs_run_in_docker_and_cannot_cheat_or_escape() {
             ("no secrets", only_if("    return not any(k.startswith(('GRADER', 'DATABASE', 'LOCO')) for k in os.environ)"), 2),
             ("few processes", blocked("[subprocess.Popen(['sleep', '9']) for _ in range(40)]"), 2),
         ];
+        let mut job_ids = Vec::new();
         for (name, source, expected) in &programs {
             let (status, _) = submit(&request, &[("main.py", source), helper]).await;
             assert_eq!(status, StatusCode::SEE_OTHER, "{name}");
             let (job, _) = Job::list_for_student(&ctx.db, 1, 6).await.unwrap().remove(0);
             let summary = format!("{expected} of 2 tests passed.");
             assert_eq!(job.result_summary, Some(summary), "{name}");
+            job_ids.push(job.pid.to_string());
         }
+        let filter = format!("name=^/grade-o-matic-({})-", job_ids.join("|"));
         let left = std::process::Command::new("docker")
-            .args(["container", "ls", "-aq", "--filter", "name=^/grade-o-matic-"])
+            .args(["container", "ls", "-aq", "--filter", &filter])
             .output()
             .unwrap();
+        assert!(left.status.success(), "could not list grading containers");
         assert!(left.stdout.is_empty(), "containers were left behind");
     })
     .await;

@@ -12,8 +12,8 @@ use crate::{
         users::{CreateUser, UpdateUser, UserDto},
     },
     models::{
-        users::{self, users::Column, CreateUserParams, Entity, MIN_PASSWORD_LENGTH},
         UserRole,
+        users::{self, CreateUserParams, Entity, MIN_PASSWORD_LENGTH, users::Column},
     },
 };
 

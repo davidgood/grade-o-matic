@@ -1,16 +1,16 @@
 use grade_o_matic::{
     app::App,
     models::{
+        AssignmentDeadlineType,
         assignment_attachments::{self, Model as Attachment},
         assignment_student_extensions as extensions,
         assignments::{self, AssignmentParams, StudentAssignment},
         uploaded_files::{self, NewFile},
-        AssignmentDeadlineType,
     },
 };
 use loco_rs::testing::prelude::*;
 use sea_orm::{
-    prelude::DateTimeWithTimeZone, DatabaseConnection, EntityTrait, IntoActiveModel, ModelTrait,
+    DatabaseConnection, EntityTrait, IntoActiveModel, ModelTrait, prelude::DateTimeWithTimeZone,
 };
 use serial_test::serial;
 
@@ -227,9 +227,11 @@ async fn keeps_handouts_and_submissions_apart() {
     remove(OWNERSHIP, handouts[0].1.pid).await.unwrap();
     let left = Attachment::list_handouts(db, OWNERSHIP).await.unwrap();
     assert!(left.is_empty());
-    assert!(uploaded_files::Model::find_by_pid(db, submitted[0].1.pid)
-        .await
-        .is_ok());
+    assert!(
+        uploaded_files::Model::find_by_pid(db, submitted[0].1.pid)
+            .await
+            .is_ok()
+    );
 }
 
 #[tokio::test]
@@ -240,9 +242,11 @@ async fn adding_files_is_all_or_nothing() {
     let db = &boot.app_context.db;
     // The storage path is unique, so the second file fails.
     let files = [new_file(STUDENT, "a.py"), new_file(STUDENT, "a.py")];
-    assert!(Attachment::add_files(db, OWNERSHIP, &files, STUDENT, true)
-        .await
-        .is_err());
+    assert!(
+        Attachment::add_files(db, OWNERSHIP, &files, STUDENT, true)
+            .await
+            .is_err()
+    );
     let recorded = uploaded_files::Entity::find().one(db).await.unwrap();
     assert!(recorded.is_none());
 }
@@ -269,9 +273,11 @@ async fn deleting_an_assignment_removes_its_extensions_and_attachments() {
 
     find(db, OWNERSHIP).await.delete(db).await.unwrap();
     assert!(extensions::Entity::find().one(db).await.unwrap().is_none());
-    assert!(assignment_attachments::Entity::find()
-        .one(db)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        assignment_attachments::Entity::find()
+            .one(db)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }

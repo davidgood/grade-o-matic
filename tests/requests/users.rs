@@ -2,7 +2,7 @@
 use axum::http::{Method, StatusCode};
 use grade_o_matic::app::App;
 use loco_rs::testing::prelude::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use serial_test::serial;
 
 use super::prepare_data::{api_login, call};
@@ -27,7 +27,7 @@ async fn teachers_look_up_accounts_and_students_cannot() {
         );
         let by_name = format!("{USERS}?username=student01");
         let by_email = format!("{USERS}?email=admin01@example.com");
-        for (login, all, admins) in [("admin01", 7, 1), ("instructor01", 5, 0)] {
+        for (login, all, admins) in [("admin01", 8, 1), ("instructor01", 6, 0)] {
             for (path, expected) in [(USERS, all), (&by_name, 1), (&by_email, admins)] {
                 let (_, page) = call(&request, &ctx, login, Method::GET, path, None).await;
                 assert_eq!(page["total_items"], expected, "{login} {path}");
@@ -37,7 +37,7 @@ async fn teachers_look_up_accounts_and_students_cannot() {
         }
         let (status, _) = call(&request, &ctx, "instructor01", Method::GET, ADMIN, None).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
-        for login in ["ta01", "student01"] {
+        for login in ["ta01", "student01", "apitest01"] {
             for path in [USERS, STUDENT] {
                 let (status, _) = call(&request, &ctx, login, Method::GET, path, None).await;
                 assert_eq!(status, StatusCode::FORBIDDEN, "{login} {path}");

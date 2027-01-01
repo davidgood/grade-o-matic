@@ -2,7 +2,7 @@
 use axum::http::{Method, StatusCode};
 use grade_o_matic::app::App;
 use loco_rs::testing::prelude::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use serial_test::serial;
 
 use super::prepare_data::call;

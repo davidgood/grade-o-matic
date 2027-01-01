@@ -1,9 +1,9 @@
 //! Encrypts the GitHub tokens instructors save.
 use aes_gcm::{
-    aead::{Aead, Generate, Payload},
     Aes256Gcm, KeyInit, Nonce,
+    aead::{Aead, Generate, Payload},
 };
-use base64::{engine::general_purpose::STANDARD, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use loco_rs::{Error, Result};
 use uuid::Uuid;
 use zeroize::Zeroizing;

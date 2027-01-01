@@ -20,8 +20,9 @@ cargo run -- db seed      # optional: example classes and accounts
 cargo run -- start
 ```
 
-Then open <http://localhost:5150/ui/login>. The example accounts are `admin01`,
-`instructor01`, `ta01`, `student01` and `student02`, all with the password
+Then open <http://localhost:5150/ui/login>. The seed command loads the YAML
+fixtures in [src/fixtures](src/fixtures). The accounts `admin01`, `instructor01`,
+`ta01`, `student01`, `student02` and `apitest01` all use the password
 `test_password`. Never seed a server other people can reach.
 
 ## Who can do what

@@ -4,10 +4,10 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::models::{
-    assignment_attachments,
+    AssignmentDeadlineType, GradingStatus, assignment_attachments,
     assignment_repository_setups::{self, FileMapping},
     assignments::{self, StudentAssignment},
-    classes, grading_jobs, uploaded_files, users, AssignmentDeadlineType, GradingStatus,
+    classes, grading_jobs, uploaded_files, users,
 };
 
 /// A time as people read it. All times are shown in UTC.

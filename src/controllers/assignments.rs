@@ -16,8 +16,9 @@ use crate::{
         common::Page,
     },
     models::{
+        AssignmentDeadlineType,
         assignments::{AssignmentParams, Column, Entity, Model, StudentAssignment},
-        classes, users, AssignmentDeadlineType,
+        classes, users,
     },
 };
 

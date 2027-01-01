@@ -1,7 +1,7 @@
 //! The app's own settings: the `settings:` block in `config/<env>.yaml`.
 use std::{collections::HashMap, fmt};
 
-use loco_rs::{app::AppContext, Result};
+use loco_rs::{Result, app::AppContext};
 use serde::Deserialize;
 use uuid::Uuid;
 

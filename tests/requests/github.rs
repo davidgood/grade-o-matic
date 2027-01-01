@@ -6,11 +6,11 @@ use std::{
 };
 
 use axum::{
+    Json, Router,
     extract::{Path, State},
-    http::{header::AUTHORIZATION, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header::AUTHORIZATION},
     response::{IntoResponse, Redirect, Response},
     routing::get,
-    Json, Router,
 };
 use grade_o_matic::{
     app::App,

@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 
 use loco_rs::prelude::*;
-use sea_orm::{sea_query::Expr, DatabaseTransaction, ExprTrait, QueryOrder};
+use sea_orm::{DatabaseTransaction, ExprTrait, QueryOrder, sea_query::Expr};
 
 pub use super::_entities::grading_jobs::{self, ActiveModel, Column, Entity, Model};
 use super::{
+    GradingStatus,
     assignment_grading_configs::{Model as Config, PythonSuite},
-    grading_job_files, uploaded_files, GradingStatus,
+    grading_job_files, uploaded_files,
 };
 
 #[async_trait::async_trait]

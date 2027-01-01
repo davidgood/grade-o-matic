@@ -35,9 +35,11 @@ async fn can_sign_in_and_out_with_username_or_email() {
             assert_eq!(response.status_code(), StatusCode::SEE_OTHER);
             assert_eq!(location!(response), "/");
             let cookies = response.cookies();
-            assert!(cookies
-                .iter()
-                .all(|cookie| cookie.http_only() == Some(true)));
+            assert!(
+                cookies
+                    .iter()
+                    .all(|cookie| cookie.http_only() == Some(true))
+            );
             request.add_cookies(cookies.clone());
             request.get(ADMIN_PAGE).await.assert_status_ok();
             assert_eq!(location!(request.get("/ui/login").await), "/");

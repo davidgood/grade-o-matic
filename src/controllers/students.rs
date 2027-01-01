@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use super::{
     files::{self, Upload, UploadedFile},
-    guards::{forbidden, Student},
+    guards::{Student, forbidden},
 };
 use crate::{
     models::{

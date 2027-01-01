@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    sea_query::{NullOrdering, SelectStatement},
     LoaderTrait, Order, QueryOrder, QuerySelect, QueryTrait, Select,
+    sea_query::{NullOrdering, SelectStatement},
 };
 use serde::{Deserialize, Serialize};
 

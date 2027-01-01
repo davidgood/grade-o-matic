@@ -68,3 +68,13 @@
   role: Student
   created_at: "2026-12-31T12:00:00Z"
   updated_at: "2026-12-31T12:00:00Z"
+- id: 8
+  pid: 00000000-0000-0000-0000-000000000021
+  username: apitest01
+  email: apitest01@example.com
+  password: "$argon2id$v=19$m=19456,t=2,p=1$XBFwBY52C9SpzkxON1OTLg$djDqZQvzxFKc9HOCWyZfKy+RlFTs0BJFSkcw/Tos14c"
+  api_key: lo-dev-apitest01
+  name: apitest01
+  role: Student
+  created_at: "2026-12-31T12:00:00Z"
+  updated_at: "2026-12-31T12:00:00Z"

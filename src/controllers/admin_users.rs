@@ -5,8 +5,8 @@ use serde::Deserialize;
 use super::guards::Admin;
 use crate::{
     models::{
-        users::{self, CreateUserParams, MIN_PASSWORD_LENGTH},
         UserRole,
+        users::{self, CreateUserParams, MIN_PASSWORD_LENGTH},
     },
     views::layout::{invalid, page},
 };

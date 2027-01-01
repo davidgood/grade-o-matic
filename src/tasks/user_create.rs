@@ -3,8 +3,8 @@ use loco_rs::prelude::*;
 use crate::{
     mailers::auth::AuthMailer,
     models::{
-        users::{self, CreateUserParams},
         UserRole,
+        users::{self, CreateUserParams},
     },
 };
 

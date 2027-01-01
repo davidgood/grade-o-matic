@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use grade_o_matic::{
     app::App,
-    models::{users, UserRole},
+    models::{UserRole, users},
 };
 use loco_rs::testing::prelude::*;
 use serial_test::serial;
@@ -43,9 +43,11 @@ async fn only_admins_can_reach_account_creation() {
             let response = request.post(PAGE).form(&attempt).await;
             assert_eq!(response.status_code(), StatusCode::FORBIDDEN);
         }
-        assert!(users::Model::find_by_login(&ctx.db, "sneaky")
-            .await
-            .is_err());
+        assert!(
+            users::Model::find_by_login(&ctx.db, "sneaky")
+                .await
+                .is_err()
+        );
     })
     .await;
 }
@@ -107,9 +109,11 @@ async fn refuses_invalid_accounts_and_keeps_what_was_typed() {
             assert!(html.contains(form[1].1));
             assert!(!html.contains("long-enough"));
         }
-        assert!(users::Model::find_by_email(&ctx.db, "new@example.com")
-            .await
-            .is_err());
+        assert!(
+            users::Model::find_by_email(&ctx.db, "new@example.com")
+                .await
+                .is_err()
+        );
     })
     .await;
 }

@@ -1,9 +1,9 @@
-use chrono::{offset::Local, Duration};
+use chrono::{Duration, offset::Local};
 use grade_o_matic::{
     app::App,
     models::{
-        users::{self, CreateUserParams, Model, RegisterParams},
         UserRole,
+        users::{self, CreateUserParams, Model, RegisterParams},
     },
 };
 use insta::assert_debug_snapshot;

@@ -1,11 +1,11 @@
 use std::collections::HashSet;
 
 use loco_rs::prelude::*;
-use sea_orm::{sea_query::OnConflict, DatabaseTransaction, QueryOrder, QuerySelect};
+use sea_orm::{DatabaseTransaction, QueryOrder, QuerySelect, sea_query::OnConflict};
 use serde::{Deserialize, Serialize};
 
 pub use super::_entities::assignment_grading_configs::{self, ActiveModel, Column, Entity, Model};
-use super::{grading_jobs, GradingStatus};
+use super::{GradingStatus, grading_jobs};
 
 pub const MAX_SOURCE_BYTES: usize = 512 * 1024;
 pub const MAX_SOURCE_FILES: usize = 16;
@@ -135,14 +135,14 @@ impl Model {
         )
         .exec_without_returning(&txn)
         .await?;
-        if let Some(config) = Self::lock(&txn, assignment_id).await? {
-            if config.suite != suite {
-                let mut config = config.into_active_model();
-                config.suite = ActiveValue::Set(suite);
-                config.enabled = ActiveValue::Set(false);
-                config.runtime_image = ActiveValue::Set(None);
-                config.update(&txn).await?;
-            }
+        if let Some(config) = Self::lock(&txn, assignment_id).await?
+            && config.suite != suite
+        {
+            let mut config = config.into_active_model();
+            config.suite = ActiveValue::Set(suite);
+            config.enabled = ActiveValue::Set(false);
+            config.runtime_image = ActiveValue::Set(None);
+            config.update(&txn).await?;
         }
         txn.commit().await?;
         Ok(())

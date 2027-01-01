@@ -1,5 +1,5 @@
 use loco_rs::prelude::*;
-use sea_orm::{sea_query::OnConflict, QueryOrder};
+use sea_orm::{QueryOrder, sea_query::OnConflict};
 
 pub use super::_entities::assignment_student_extensions::{
     self, ActiveModel, Column, Entity, Model,

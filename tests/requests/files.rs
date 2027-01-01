@@ -9,11 +9,12 @@ use chrono::{Duration, Utc};
 use grade_o_matic::{
     app::App,
     models::{
+        AssignmentDeadlineType, ClassMembershipRole,
         assignment_attachments::Model as Attachment,
         assignment_student_extensions,
         assignments::{self, AssignmentParams},
         class_memberships::Model as Membership,
-        uploaded_files, users, AssignmentDeadlineType, ClassMembershipRole,
+        uploaded_files, users,
     },
 };
 use loco_rs::{app::AppContext, testing::prelude::*};

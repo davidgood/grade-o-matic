@@ -2,9 +2,9 @@
 //! back as [`Error::BadRequest`], whose message is meant to be shown.
 use std::{collections::HashMap, time::Duration};
 
-use loco_rs::{app::AppContext, Error, Result};
-use reqwest::{redirect::Policy, Client, StatusCode};
-use serde::{de::DeserializeOwned, Deserialize};
+use loco_rs::{Error, Result, app::AppContext};
+use reqwest::{Client, StatusCode, redirect::Policy};
+use serde::{Deserialize, de::DeserializeOwned};
 use uuid::Uuid;
 
 use crate::{
@@ -187,24 +187,24 @@ impl Github {
                 return problem(
                     "GitHub could not find this repository or commit with the configured access. \
                      Check the SHA and private repository access.",
-                )
+                );
             }
             StatusCode::UNAUTHORIZED => {
                 return problem(
                     "GitHub rejected the token. Check whether it expired or was revoked.",
-                )
+                );
             }
             StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS => {
                 return problem(
                     "GitHub denied or rate-limited verification. \
                      Check repository access or try again later.",
-                )
+                );
             }
             status if status.is_redirection() => {
                 return problem(
                     "GitHub redirected this request. \
                      Enter the repository's current owner and name.",
-                )
+                );
             }
             _ => return Err(unavailable()),
         }

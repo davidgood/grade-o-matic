@@ -3,7 +3,7 @@ use grade_o_matic::{
     models::users::{self, RegisterParams},
     views::auth::LoginResponse,
 };
-use loco_rs::{app::AppContext, testing::prelude::*, TestServer};
+use loco_rs::{TestServer, app::AppContext, testing::prelude::*};
 use sea_orm::IntoActiveModel;
 use serde_json::Value;
 

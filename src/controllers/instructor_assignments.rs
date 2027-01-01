@@ -7,12 +7,13 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     files::{self, Upload},
-    guards::{managed_assignment, managed_class, Staff, Teacher},
+    guards::{Staff, Teacher, managed_assignment, managed_class},
     trimmed,
 };
 use crate::{
     github::Github,
     models::{
+        AssignmentDeadlineType, ClassMembershipRole,
         assignment_attachments::Model as Attachment,
         assignment_repository_setups::{Model as Setup, RepositorySetup, SetupForm},
         assignment_student_extensions::Model as Extension,
@@ -21,12 +22,12 @@ use crate::{
         classes,
         github_credentials::Model as Credential,
         grading_jobs::Model as GradingJob,
-        users, AssignmentDeadlineType, ClassMembershipRole,
+        users,
     },
     views::{
         assignments::{
-            display_time, input_time, AssignmentView, ExtensionView, FileView, GradingResultView,
-            SetupView, SubmissionView,
+            AssignmentView, ExtensionView, FileView, GradingResultView, SetupView, SubmissionView,
+            display_time, input_time,
         },
         layout::{invalid, page},
     },
@@ -282,7 +283,7 @@ async fn update(
             let item = assignment.clone().into_active_model();
             match item.update_details(&ctx.db, &params, user.id).await {
                 Ok(_) => {
-                    return format::redirect(&format!("/ui/instructors/classes/{}", class.pid))
+                    return format::redirect(&format!("/ui/instructors/classes/{}", class.pid));
                 }
                 Err(ModelError::Validation(_)) => INVALID_ASSIGNMENT,
                 Err(err) => return Err(err.into()),

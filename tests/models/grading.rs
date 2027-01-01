@@ -1,11 +1,11 @@
 use grade_o_matic::{
     app::App,
     models::{
+        GradingStatus,
         assignment_attachments::Model as Attachment,
         assignment_grading_configs::{Model as Config, PythonCase, PythonSuite},
         grading_jobs::Model as Job,
         uploaded_files::NewFile,
-        GradingStatus,
     },
 };
 use loco_rs::testing::prelude::*;
@@ -60,16 +60,18 @@ async fn a_suite_is_switched_on_only_after_a_passing_reference_run() {
     assert!(!Config::enable(db, 1).await.unwrap());
     assert!(submit(db).await.is_none(), "no suite, no grading");
     Config::save_suite(db, 1, &suite("9\n")).await.unwrap();
-    assert!(Config::save_suite(
-        db,
-        1,
-        &PythonSuite {
-            cases: vec![],
-            ..suite("")
-        }
-    )
-    .await
-    .is_err());
+    assert!(
+        Config::save_suite(
+            db,
+            1,
+            &PythonSuite {
+                cases: vec![],
+                ..suite("")
+            }
+        )
+        .await
+        .is_err()
+    );
     assert!(submit(db).await.is_none(), "not switched on yet");
 
     for passed in [None, Some(0)] {

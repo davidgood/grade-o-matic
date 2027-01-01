@@ -3,7 +3,7 @@ use sea_orm::sea_query::OnConflict;
 use zeroize::Zeroizing;
 
 pub use super::_entities::github_credentials::{self, ActiveModel, Column, Entity, Model};
-use super::{users, UserRole};
+use super::{UserRole, users};
 use crate::token_cipher::{SealedToken, TokenCipher};
 
 #[async_trait::async_trait]
