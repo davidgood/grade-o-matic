@@ -12,7 +12,7 @@ use sea_orm::{ActiveModelTrait, ActiveValue, IntoActiveModel};
 use serial_test::serial;
 
 macro_rules! configure_insta {
-    ($($expr:expr),*) => {
+    ($($expr:expr_2021),*) => {
         let mut settings = insta::Settings::clone_current();
         settings.set_prepend_module_to_snapshot(false);
         settings.set_snapshot_suffix("users");

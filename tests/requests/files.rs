@@ -46,7 +46,7 @@ fn form(parts: &[(&str, Option<&str>, &str)]) -> Bytes {
 }
 
 macro_rules! upload {
-    ($request:expr, $url:expr, $parts:expr) => {
+    ($request:expr_2021, $url:expr_2021, $parts:expr_2021) => {
         $request
             .post($url)
             .content_type(MULTIPART)

@@ -9,7 +9,7 @@ const ADMIN_PAGE: &str = "/ui/admin/users";
 // Macros rather than functions: Loco does not re-export the response type, and
 // naming it is not worth a dependency.
 macro_rules! submit_login {
-    ($request:expr, $login:expr, $password:expr) => {
+    ($request:expr_2021, $login:expr_2021, $password:expr_2021) => {
         $request
             .post("/ui/login")
             .form(&[("username", $login), ("password", $password)])
@@ -18,7 +18,7 @@ macro_rules! submit_login {
 }
 
 macro_rules! location {
-    ($response:expr) => {
+    ($response:expr_2021) => {
         $response.header("location").to_str().unwrap().to_string()
     };
 }

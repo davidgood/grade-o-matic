@@ -32,7 +32,7 @@ impl StudentAssignment {
     }
 
     /// Soonest due first and undated last, then newest first.
-    fn sort_key(&self) -> impl Ord {
+    fn sort_key(&self) -> impl Ord + use<> {
         let due_at = self.effective_due_at();
         (
             due_at.is_none(),
