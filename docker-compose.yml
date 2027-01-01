@@ -1,18 +1,83 @@
+# The web server on its own, for a PostgreSQL that already runs somewhere:
+#   docker compose up --build
+# With a PostgreSQL of its own, or with the grading worker:
+#   docker compose --profile db --profile grader up --build
+#
+# Settings come from `.env`: copy `.env.example` and fill it in.
 services:
-  app:
+  web:
     build:
       context: .
-      dockerfile: apps/web/docker/Dockerfile
-    image: grade-o-matic:dev
-    container_name: grade-o-matic-app
+      target: web
+    image: gom-web
+    init: true
     restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      LISTEN_ADDRESS: 0.0.0.0
-      LISTEN_PORT: 3030
-      DATABASE_HOST: postgres-dev
-      DATABASE_PORT: 5432
-      DATABASE_URL: postgres://${DATABASE_USER}:${DATABASE_PASSWORD}@host.docker.internal:5432/${DATABASE_NAME}
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false
+    extra_hosts:
+      - host.docker.internal:host-gateway
     ports:
-      - "3030:3030"
+      - "127.0.0.1:${WEB_PORT:-5150}:5150"
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-${DATABASE_URL:?set it in .env}}
+      HOST: ${HOST:?set it in .env}
+      JWT_SECRET: ${JWT_SECRET:?set it in .env}
+      SESSION_SECRET: ${SESSION_SECRET:?set it in .env}
+      MAILER_HOST: ${MAILER_HOST:?set it in .env}
+      MAILER_PORT: ${MAILER_PORT:-587}
+      MAILER_USER: ${MAILER_USER:?set it in .env}
+      MAILER_PASSWORD: ${MAILER_PASSWORD:?set it in .env}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      GRADER_GITHUB_ENCRYPTION_KEY: ${GRADER_GITHUB_ENCRYPTION_KEY:-}
+      GRADER_GITHUB_TOKEN: ${GRADER_GITHUB_TOKEN:-}
+      GRADER_GITHUB_CLASS_REPOSITORIES: ${GRADER_GITHUB_CLASS_REPOSITORIES:-}
+    volumes:
+      - storage:/app/storage
+
+  # Runs what students hand in, so it is given none of the web server's secrets.
+  grader:
+    profiles: [grader]
+    build:
+      context: .
+      target: grader
+    image: gom-grader
+    init: true
+    restart: unless-stopped
+    # The web server creates the tables.
+    depends_on:
+      - web
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-${DATABASE_URL:?set it in .env}}
+      GRADER_SANDBOX_IMAGE: ${GRADER_SANDBOX_IMAGE:-}
+      GRADER_CONCURRENCY: ${GRADER_CONCURRENCY:-1}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Whoever controls this socket controls the host. Submissions never see it:
+    # each runs in a container of its own, without a network.
+    group_add:
+      - ${DOCKER_GID:-0}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - storage:/app/storage:ro
+
+  db:
+    profiles: [db]
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gom
+      POSTGRES_USER: gom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U gom]
+      interval: 5s
+      retries: 10
+
+volumes:
+  db:
+  storage:

@@ -1,0 +1,47 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<section class="data-panel">
+    <header class="space-y-2 mb-3">
+        <h1>{{ title }}</h1>
+        <p class="text-slate-600">Set class details and save when ready.</p>
+    </header>
+
+    {% if error %}
+    <div class="inline-error mb-3" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ action }}" class="space-y-3">
+        <div class="space-y-2">
+            <label for="title" class="text-sm font-medium text-slate-700">Title</label>
+            <input id="title" name="title" type="text" maxlength="255" value="{{ form.title }}" required class="auth-input"/>
+        </div>
+        <div class="space-y-2">
+            <label for="term" class="text-sm font-medium text-slate-700">Term</label>
+            <input id="term" name="term" type="text" value="{{ form.term }}" class="auth-input"/>
+        </div>
+        <div class="space-y-2">
+            <label for="description" class="text-sm font-medium text-slate-700">Description</label>
+            <textarea id="description" name="description" rows="4" class="auth-input">{{ form.description }}</textarea>
+        </div>
+        <div class="flex gap-2">
+            <button type="submit" class="btn-solid theme-primary">{% if editing %}Update Class{% else %}Save Class{% endif %}</button>
+            <a href="{{ back }}" class="btn-outline theme-secondary">Cancel</a>
+        </div>
+    </form>
+</section>
+
+{% if editing %}
+<section id="docker-default" class="data-panel space-y-3">
+    <h2 class="text-xl font-semibold">Default Docker image</h2>
+    <form method="post" action="{{ back }}/docker-default" class="space-y-3">
+        <div class="space-y-2">
+            <label for="image" class="text-sm font-medium text-slate-700">Docker image for assignments in this class</label>
+            <input id="image" name="image" type="text" maxlength="255" value="{{ docker_image }}"
+                   placeholder="mcr.microsoft.com/dotnet/sdk:11.0" aria-describedby="image-help" class="auth-input"/>
+            <p id="image-help" class="text-xs text-slate-500">Assignments can override this image. Leave blank to clear the class default.</p>
+        </div>
+        <button type="submit" class="btn-solid theme-primary">Save Docker default</button>
+    </form>
+</section>
+{% endif %}
+{% endblock content %}

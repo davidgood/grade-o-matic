@@ -1,0 +1,53 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<header class="page-header">
+    <div class="page-heading">
+        <h1>{{ title }}</h1>
+        <p>Your own token for verifying private assignment repositories.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn-outline theme-secondary" href="/ui/instructors/classes">Back to Classes</a>
+    </div>
+</header>
+
+{% if error %}
+<div class="inline-error" role="alert">{{ error }}</div>
+{% endif %}
+
+<section class="data-panel space-y-3">
+    {% if not enabled %}
+    <p role="status">Personal token storage is disabled. Ask your administrator to configure the GitHub encryption key.</p>
+    {% else %}
+    {% if tested %}
+    <p role="status"><strong>GitHub connection verified.</strong></p>
+    {% endif %}
+    {% if login %}
+    <h2 class="text-xl font-semibold">{% if error %}Saved account{% else %}Connected as{% endif %} @{{ login }}</h2>
+    <p class="text-sm text-slate-600">Last verified {{ verified_at }}. Testing checks your GitHub identity. Repository access is checked when you save a grading setup.</p>
+    <div class="flex flex-wrap gap-2">
+        <form method="post" action="{{ url }}/test">
+            <button type="submit" class="btn-outline theme-secondary">Test Connection</button>
+        </form>
+        <form method="post" action="{{ url }}/delete">
+            <button type="submit" class="btn-outline theme-danger">Remove Token</button>
+        </form>
+    </div>
+    <p class="text-sm text-slate-600">Removing the token deletes the saved copy. To revoke it, use your GitHub settings.</p>
+    {% else %}
+    <h2 class="text-xl font-semibold">Connect your GitHub account</h2>
+    {% endif %}
+    <p class="text-sm"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer"><u>Create a fine-grained token on GitHub</u></a>.
+        Choose your organization as the resource owner, select only your assignment repositories, and grant read-only access to Contents.
+        Your organization may require approval.</p>
+    <form method="post" action="{{ url }}" class="space-y-3" autocomplete="off">
+        <div class="space-y-2">
+            <label for="token" class="text-sm font-medium text-slate-700">Personal access token</label>
+            <input id="token" name="token" type="password" required maxlength="512" autocomplete="new-password"
+                   spellcheck="false" aria-describedby="token-help" class="auth-input"/>
+            <p id="token-help" class="text-xs text-slate-500">Your token is encrypted and cannot be displayed after saving. Only a verified token replaces your current connection.</p>
+        </div>
+        <button type="submit" class="btn-solid theme-primary">{% if login %}Replace Token{% else %}Verify and Save Token{% endif %}</button>
+    </form>
+    {% endif %}
+</section>
+{% endblock content %}

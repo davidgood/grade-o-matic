@@ -1,0 +1,127 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+{% if error %}
+<div class="inline-error" role="alert">{{ error }}</div>
+{% endif %}
+
+<section class="data-panel">
+    <header class="space-y-2 mb-3">
+        <h1>{{ title }}</h1>
+        <p class="text-slate-600">{{ class.title }}</p>
+    </header>
+
+    <form method="post" action="{{ action }}" class="space-y-3">
+        <div class="space-y-2">
+            <label for="title" class="text-sm font-medium text-slate-700">Title</label>
+            <input id="title" name="title" type="text" maxlength="255" value="{{ form.title }}" required class="auth-input"/>
+        </div>
+        <div class="space-y-2">
+            <label for="description" class="text-sm font-medium text-slate-700">Description</label>
+            <textarea id="description" name="description" rows="4" class="auth-input">{{ form.description }}</textarea>
+        </div>
+        <div class="space-y-2">
+            <label for="points" class="text-sm font-medium text-slate-700">Points</label>
+            <input id="points" name="points" type="number" min="0" max="32767" value="{{ form.points }}" required class="auth-input"/>
+        </div>
+        <div class="space-y-2">
+            <label for="due_at" class="text-sm font-medium text-slate-700">Due Date (UTC)</label>
+            <input id="due_at" name="due_at" type="datetime-local" value="{{ form.due_at }}" class="auth-input"/>
+        </div>
+        <div class="space-y-2">
+            <label for="deadline_type" class="text-sm font-medium text-slate-700">Deadline Type</label>
+            <select id="deadline_type" name="deadline_type" class="auth-input" required aria-describedby="deadline-help">
+                <option value="hard_cutoff" {% if form.deadline_type == "hard_cutoff" %}selected{% endif %}>Hard cutoff</option>
+                <option value="soft_deadline" {% if form.deadline_type == "soft_deadline" %}selected{% endif %}>Soft deadline</option>
+            </select>
+            <p id="deadline-help" class="text-xs text-slate-500">
+                Hard cutoff blocks submissions after the due time. Soft deadline allows submissions but marks them late.
+            </p>
+        </div>
+        <div class="flex gap-2">
+            <button type="submit" class="btn-solid theme-primary">{% if editing %}Update Assignment{% else %}Save Assignment{% endif %}</button>
+            <a href="/ui/instructors/classes/{{ class.pid }}" class="btn-outline theme-secondary">Cancel</a>
+        </div>
+    </form>
+</section>
+
+{% if editing %}
+<section id="attachments" class="data-panel space-y-3">
+    <header class="space-y-2">
+        <h2 class="text-xl font-semibold">Attachments</h2>
+        <p class="text-sm text-slate-600">Files you add here can be downloaded by everyone in the class.</p>
+    </header>
+    {% if attachments %}
+    <ul class="space-y-2 text-sm">
+        {% for file in attachments %}
+        <li class="flex flex-wrap items-center justify-between gap-2">
+            <span>
+                <a class="font-semibold" href="/ui/files/{{ file.pid }}"><u>{{ file.name }}</u></a>
+                <span class="text-slate-500">({{ file.content_type }}, {{ file.size }} bytes)</span>
+            </span>
+            <form method="post" action="{{ url }}/attachments/{{ file.pid }}/delete">
+                <button type="submit" class="btn-outline theme-danger" aria-label="Remove {{ file.name }}">Remove</button>
+            </form>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-slate-600">No files attached yet.</p>
+    {% endif %}
+    <form method="post" action="{{ url }}/attachments" enctype="multipart/form-data" class="flex items-center gap-2">
+        <input name="attachments" type="file" multiple required aria-label="Files to attach" class="auth-input"/>
+        <button type="submit" class="btn-outline theme-secondary">Upload</button>
+    </form>
+</section>
+
+{% include "assignments/_grading.html" %}
+{% endif %}
+
+{% if extensions %}
+<section class="data-panel">
+    <header class="space-y-2 mb-3">
+        <h2 class="text-xl font-semibold">Student Extensions</h2>
+        <p class="text-sm text-slate-600">Override the due date for individual students without changing it for the class. Times are in UTC.</p>
+    </header>
+    <div class="table-frame rounded-lg border border-slate-200">
+        <table aria-label="Student extensions" class="table table-wide divide-y divide-slate-200 text-sm">
+            <thead>
+            <tr>
+                <th scope="col" class="text-left">Student</th>
+                <th scope="col" class="text-left">Effective Due</th>
+                <th scope="col" class="text-left">Extension</th>
+                <th scope="col" class="text-right">Actions</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+            {% for row in extensions %}
+            <tr>
+                <td>
+                    <div class="font-medium text-slate-900">{{ row.name }}</div>
+                    <div class="text-xs text-slate-500 mt-1">{{ row.email }}</div>
+                </td>
+                <td class="text-slate-700">{% if row.effective_due_at %}{{ row.effective_due_at }}{% else %}-{% endif %}</td>
+                <td>
+                    <form method="post" action="{{ url }}/students/{{ row.student_pid }}/extension" class="flex items-center gap-2">
+                        <input type="datetime-local" name="due_at" value="{{ row.extension_due_at }}" required
+                               aria-label="Extension for {{ row.name }}" class="auth-input"/>
+                        <button type="submit" class="btn-outline theme-secondary">Save</button>
+                    </form>
+                </td>
+                <td class="text-right">
+                    <a class="row-action row-action-prominent" href="{{ url }}/students/{{ row.student_pid }}/submissions"
+                       aria-label="Submissions by {{ row.name }}">Submissions</a>
+                    {% if row.extension_due_at %}
+                    <form method="post" action="{{ url }}/students/{{ row.student_pid }}/extension/delete" class="mt-1">
+                        <button type="submit" class="btn-outline theme-danger"
+                                aria-label="Remove extension for {{ row.name }}">Remove</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock content %}

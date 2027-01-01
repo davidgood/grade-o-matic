@@ -1,0 +1,43 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<section class="data-panel">
+    <header class="space-y-2 mb-3">
+        <h1>Sign In</h1>
+        <p class="text-slate-600">Log in to access Grade-O-Matic.</p>
+    </header>
+
+    {% if error %}
+    <div class="inline-error mb-3" role="alert">
+        {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="post" action="/ui/login" class="space-y-3">
+        <div class="space-y-2">
+            <label for="username" class="text-sm font-medium text-slate-700">Username or email</label>
+            <input
+                    id="username"
+                    name="username"
+                    type="text"
+                    value="{{ username }}"
+                    required
+                    class="auth-input"
+            />
+        </div>
+        <div class="space-y-2">
+            <label for="password" class="text-sm font-medium text-slate-700">Password</label>
+            <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    required
+                    class="auth-input"
+            />
+        </div>
+        <button type="submit"
+                class="btn-solid theme-primary">
+            Sign In
+        </button>
+    </form>
+</section>
+{% endblock content %}

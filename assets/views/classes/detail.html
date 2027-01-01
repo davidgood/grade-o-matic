@@ -1,0 +1,114 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<header class="page-header">
+    <div class="page-heading">
+        <h1>{{ class.title }}</h1>
+        {% if class.term %}<p>{{ class.term }}</p>{% endif %}
+        {% if class.description %}<p>{{ class.description }}</p>{% endif %}
+    </div>
+    <div class="page-actions">
+        <a class="btn-outline theme-secondary" href="/ui/instructors/classes">Back to Classes</a>
+        <a class="btn-outline theme-secondary" href="/ui/instructors/classes/{{ class.pid }}/edit">Edit Class</a>
+    </div>
+</header>
+
+{% if error %}
+<div class="inline-error" role="alert">{{ error }}</div>
+{% endif %}
+
+<section class="data-panel">
+    <h2 class="mb-3 text-xl font-semibold">Roster</h2>
+
+    <form method="post" action="/ui/instructors/classes/{{ class.pid }}/roster" class="mb-3 space-y-2">
+        <label for="student" class="text-sm font-medium text-slate-700">Add Student</label>
+        <div class="flex items-center gap-2">
+            <select id="student" name="student" class="auth-input" required>
+                <option value="">Select a student...</option>
+                {% for student in students %}
+                <option value="{{ student.pid }}">{{ student.name }} ({{ student.email }})</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn-solid theme-primary">Add to Roster</button>
+        </div>
+    </form>
+
+    {% if not members %}
+    <p class="text-slate-600 text-sm">No students are currently enrolled.</p>
+    {% else %}
+    <div class="table-frame rounded-lg border border-slate-200">
+        <table aria-label="Roster" class="table table-wide divide-y divide-slate-200 text-sm">
+            <thead>
+            <tr>
+                <th scope="col" class="text-left">Name</th>
+                <th scope="col" class="text-left">Email</th>
+                <th scope="col" class="text-left">Role</th>
+                <th scope="col" class="text-right">Actions</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+            {% for member in members %}
+            <tr>
+                <td class="font-medium text-slate-900">{{ member.name }}</td>
+                <td class="text-slate-700">{{ member.email }}</td>
+                <td class="text-slate-700">{% if member.role == "ta" %}TA{% else %}Student{% endif %}</td>
+                <td class="text-right">
+                    <form method="post"
+                          action="/ui/instructors/classes/{{ class.pid }}/roster/{{ member.membership_pid }}/delete">
+                        <button type="submit" class="btn-outline theme-danger"
+                                aria-label="Remove {{ member.name }}">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+
+<section class="data-panel">
+    <div id="assignments" class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-xl font-semibold">Assignments</h2>
+        <a class="btn-solid theme-primary" href="/ui/instructors/classes/{{ class.pid }}/assignments/new">+ New Assignment</a>
+    </div>
+
+    {% if not assignments %}
+    <p class="text-slate-600 text-sm">No assignments in this class yet.</p>
+    {% else %}
+    <div class="table-frame rounded-lg border border-slate-200">
+        <table aria-label="Assignments" class="table table-wide divide-y divide-slate-200 text-sm">
+            <thead>
+            <tr>
+                <th scope="col" class="text-left">Title</th>
+                <th scope="col" class="text-left">Description</th>
+                <th scope="col" class="text-left">Due Date</th>
+                <th scope="col" class="text-center">Points</th>
+                <th scope="col" class="text-center">Attachments</th>
+                <th scope="col" class="text-center">Actions</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+            {% for assignment in assignments %}
+            <tr>
+                <td class="font-medium text-slate-900">{{ assignment.title }}</td>
+                <td class="text-slate-700">{% if assignment.description %}{{ assignment.description }}{% else %}-{% endif %}</td>
+                <td class="text-slate-700">
+                    {% if assignment.due_at %}
+                    {{ assignment.due_at }}
+                    <div class="text-xs text-slate-500 mt-1">{{ assignment.deadline }}</div>
+                    {% else %}-{% endif %}
+                </td>
+                <td class="text-center text-slate-700">{% if assignment.points is none %}-{% else %}{{ assignment.points }}{% endif %}</td>
+                <td class="text-center text-slate-700">{{ assignment.attachment_count }}</td>
+                <td class="text-center">
+                    <a class="row-action row-action-prominent"
+                       href="/ui/instructors/assignments/{{ assignment.pid }}/edit">Edit</a>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+{% endblock content %}

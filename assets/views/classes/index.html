@@ -1,0 +1,55 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<header class="page-header">
+    <div class="page-heading">
+        <h1>Classes</h1>
+    </div>
+    <div class="page-actions">
+        <a class="btn-outline theme-secondary" href="/">Back to Home</a>
+        {% if can_create %}
+        <a href="/ui/instructors/classes/new" class="btn-solid theme-primary">Create New Class</a>
+        {% endif %}
+    </div>
+</header>
+
+<section class="data-panel">
+    {% if not classes %}
+    <p class="text-slate-600 text-sm">No classes found for your account.</p>
+    {% else %}
+    <div class="table-frame rounded-lg border border-slate-200">
+        <table aria-label="Classes" role="table" class="table table-hover class-table divide-y divide-slate-200 text-sm">
+            <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader" class="text-left">Class</th>
+                <th scope="col" role="columnheader" class="text-left">Term</th>
+                <th scope="col" role="columnheader" class="text-left">Actions</th>
+            </tr>
+            </thead>
+            <tbody role="rowgroup" class="divide-y divide-slate-100 bg-white">
+            {% for class in classes %}
+            <tr role="row">
+                <td role="cell">
+                    <div class="font-medium text-slate-900">{{ class.title }}</div>
+                    {% if class.description %}
+                    <div class="text-xs text-slate-500 mt-1">{{ class.description }}</div>
+                    {% endif %}
+                </td>
+                <td role="cell" class="text-slate-700">{% if class.term %}{{ class.term }}{% else %}-{% endif %}</td>
+                <td role="cell" class="class-table-actions">
+                    {% if class.can_manage %}
+                    <div class="row-actions">
+                        <a class="row-action" href="/ui/instructors/classes/{{ class.pid }}">View</a>
+                        <a class="row-action" href="/ui/instructors/classes/{{ class.pid }}/edit">Edit</a>
+                        <a class="row-action row-action-prominent"
+                           href="/ui/instructors/classes/{{ class.pid }}#assignments">Assignments</a>
+                    </div>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+{% endblock content %}

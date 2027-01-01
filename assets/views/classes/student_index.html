@@ -1,0 +1,42 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<header class="page-header">
+    <div class="page-heading">
+        <h1>My Classes</h1>
+        <p>Classes where you are currently enrolled.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn-outline theme-secondary" href="/">Back to Home</a>
+    </div>
+</header>
+
+<section class="data-panel">
+    {% if not classes %}
+    <p class="text-slate-600 text-sm">You are not enrolled in any classes yet.</p>
+    {% else %}
+    <div class="table-frame rounded-lg border border-slate-200">
+        <table class="table table-hover divide-y divide-slate-200 text-sm">
+            <thead>
+            <tr>
+                <th scope="col" class="text-left">Class</th>
+                <th scope="col" class="text-left">Term</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+            {% for class in classes %}
+            <tr>
+                <td>
+                    <div class="font-medium text-slate-900">{{ class.title }}</div>
+                    {% if class.description %}
+                    <div class="text-xs text-slate-500 mt-1">{{ class.description }}</div>
+                    {% endif %}
+                </td>
+                <td class="text-slate-700">{% if class.term %}{{ class.term }}{% else %}-{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+{% endblock content %}

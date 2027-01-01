@@ -1,0 +1,52 @@
+# The grading worker: `LOCO_ENV=grader gom-cli start --worker=grading`.
+#
+# It runs students' code (inside Docker), so it is given only what grading
+# needs. Keep the session, JWT, mail and GitHub secrets out of this file and out
+# of the worker's environment.
+
+logger:
+  enable: true
+  pretty_backtrace: false
+  level: <%= get_env(name="LOG_LEVEL", default="info") %>
+  format: json
+
+# Required by the framework. This process does not listen for requests.
+server:
+  port: 5150
+  host: http://localhost
+
+workers:
+  mode: BackgroundQueue
+
+queue:
+  kind: Postgres
+  uri: <%= get_env(name="DATABASE_URL") %>
+  poll_interval_sec: 2
+  # How many submissions are graded at once.
+  num_workers: <%= get_env(name="GRADER_CONCURRENCY", default="1") %>
+  # Grades a submission again if its worker died. Keep this the same as in
+  # `production.yaml`.
+  reaper:
+    age_minutes: 15
+
+database:
+  uri: <%= get_env(name="DATABASE_URL") %>
+  enable_logging: false
+  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT", default="500") %>
+  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="500") %>
+  min_connections: 1
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="5") %>
+  # The web server owns the schema.
+  auto_migrate: false
+  dangerously_truncate: false
+  dangerously_recreate: false
+
+# The same folder as the web server's. Reading is enough.
+storage:
+  kind: Local
+  path: <%= get_env(name="STORAGE_PATH") %>
+
+settings:
+  grading:
+    # An approved Python image, already pulled and pinned: `python@sha256:…`
+    sandbox_image: <%= get_env(name="GRADER_SANDBOX_IMAGE") %>

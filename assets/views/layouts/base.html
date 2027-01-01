@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>{{ title }} · Grade-O-Matic</title>
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
+          integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
+          crossorigin="anonymous"/>
+    <link rel="stylesheet" href="/static/grade-o-matic.min.css"/>
+    <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.8/dist/htmx.min.js"
+            integrity="sha384-/TgkGk7p307TH7EXJDuUlgG3Ce1UVolAOFopFekQkkXihi5u/6OCvVKyz1W+idaz"
+            crossorigin="anonymous" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.0/dist/cdn.min.js"
+            integrity="sha384-O8NPfezTLQ/sgLfQYBJEnezJLlum9L6KOqHsfIWauzaFfD1TQSuvA4iUpgWGHeuZ"
+            crossorigin="anonymous" defer></script>
+</head>
+<body class="min-h-screen app-shell">
+<a href="#main-content" class="skip-link">Skip to content</a>
+<header class="site-nav-wrap">
+    <div class="site-nav-inner app-container">
+        <a href="/" class="site-brand"><span class="site-brand-mark" aria-hidden="true">&gt;_</span>Grade-O-Matic</a>
+        {% if current_user is defined %}
+        <nav class="site-nav-menu" aria-label="Main navigation">
+            <a href="/" class="site-nav-link">Home</a>
+            {% if current_user.role == "student" %}
+            <a href="/ui/students/classes" class="site-nav-link">Classes</a>
+            <a href="/ui/students/assignments" class="site-nav-link">Assignments</a>
+            {% else %}
+            <a href="/ui/instructors/classes" class="site-nav-link">Classes</a>
+            <a href="/ui/instructors/assignments" class="site-nav-link">Assignments</a>
+            {% if current_user.role == "instructor" %}
+            <a href="/ui/instructors/settings/github" class="site-nav-link">GitHub</a>
+            {% endif %}
+            {% endif %}
+            {% if current_user.role == "admin" %}
+            <div class="site-nav-dropdown" x-data="{ open: false }">
+                <button type="button" class="site-nav-link site-nav-toggle"
+                        @click="open = !open" @keydown.escape.window="open = false"
+                        :aria-expanded="open.toString()" aria-haspopup="true">
+                    System
+                </button>
+                <div class="site-nav-panel" x-cloak x-show="open" x-transition @click.outside="open = false">
+                    <a href="/ui/admin/users" class="site-nav-panel-item">User Accounts</a>
+                    <a href="/_health" class="site-nav-panel-item">Health</a>
+                </div>
+            </div>
+            {% endif %}
+            <form method="post" action="/ui/logout">
+                <button type="submit" class="site-nav-link" title="Signed in as {{ current_user.name }}">Logout</button>
+            </form>
+        </nav>
+        {% endif %}
+    </div>
+</header>
+<main id="main-content" tabindex="-1" class="app-container space-y-6 py-8">
+    {% block content %}{% endblock content %}
+</main>
+</body>
+</html>

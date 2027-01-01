@@ -1,0 +1,7 @@
+{% if assignment.due_at %}
+{{ assignment.due_at }}
+<div class="text-xs text-slate-500 mt-1">{{ assignment.deadline }}</div>
+{% if assignment.has_extension %}
+<div class="text-xs text-slate-500 mt-1">Extension applied{% if assignment.class_due_at %} · default {{ assignment.class_due_at }}{% endif %}</div>
+{% endif %}
+{% else %}-{% endif %}

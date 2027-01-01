@@ -13,5 +13,5 @@ repos:
     rev: v1.4.0
     hooks:
       - id: detect-secrets
-        exclude: '(^|/)tests/|docker-compose.yml|^README\.md$|\.env-example'
+        exclude: '(^|/)tests/|docker-compose.yml|^README\.md$|\.env.example|(^|/)src/fixtures/*'
         args: [ '--exclude-lines', 'integrity\s*=' ]

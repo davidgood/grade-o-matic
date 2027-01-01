@@ -1,0 +1,21 @@
+---
+- id: 1
+  pid: 20000000-0000-0000-0000-000000000001
+  title: Intro to Rust
+  description: Foundations of Rust programming for backend development.
+  term: Spring 2027
+  owner_id: 4
+  created_by: 4
+  modified_by: 4
+  created_at: "2026-12-31T12:00:00Z"
+  updated_at: "2026-12-31T12:00:00Z"
+- id: 2
+  pid: 20000000-0000-0000-0000-000000000002
+  title: Web Systems
+  description: Server-side web architecture and APIs.
+  term: Spring 2027
+  owner_id: 4
+  created_by: 4
+  modified_by: 4
+  created_at: "2026-12-31T12:00:00Z"
+  updated_at: "2026-12-31T12:00:00Z"

@@ -1,0 +1,72 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<header class="page-header">
+    <div class="page-heading">
+        <h1>Submission History</h1>
+        <p>{{ student.name }} · {{ student.email }}</p>
+        <p>{{ assignment.title }} · {{ class.title }}{% if class.term %} · {{ class.term }}{% endif %}</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn-outline theme-secondary" href="/ui/instructors/assignments/{{ assignment.pid }}/edit">Back to Assignment</a>
+    </div>
+</header>
+
+<section class="data-panel space-y-3">
+    <dl class="dashboard-grid">
+        <div>
+            <dt class="text-xs text-slate-500">Default Due</dt>
+            <dd>{% if class_due_at %}{{ class_due_at }}{% else %}-{% endif %}</dd>
+        </div>
+        <div>
+            <dt class="text-xs text-slate-500">Extension</dt>
+            <dd>{% if extension_due_at %}{{ extension_due_at }}{% else %}-{% endif %}</dd>
+        </div>
+        <div>
+            <dt class="text-xs text-slate-500">Effective Due</dt>
+            <dd>{% if effective_due_at %}{{ effective_due_at }}{% else %}-{% endif %}</dd>
+        </div>
+    </dl>
+
+    <div class="flex items-center justify-between">
+        <h2 class="text-xl font-semibold">Submitted Files</h2>
+        <span class="item-count">{{ submissions | length }} file{{ submissions | length | pluralize }}</span>
+    </div>
+
+    {% if not submissions %}
+    <p class="text-sm text-slate-600">No submissions recorded yet for this student.</p>
+    {% else %}
+    <div class="table-frame rounded-lg border border-slate-200">
+        <table aria-label="Submitted files" class="table table-wide divide-y divide-slate-200 text-sm">
+            <thead>
+            <tr>
+                <th scope="col" class="text-left">Submitted</th>
+                <th scope="col" class="text-left">File</th>
+                <th scope="col" class="text-left">Type</th>
+                <th scope="col" class="text-left">Size</th>
+                <th scope="col" class="text-right">Details</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+            {% for file in submissions %}
+            <tr>
+                <td class="text-slate-700">
+                    {{ file.uploaded_at }}
+                    {% if file.is_late %}<div class="text-xs mt-1 font-semibold">Late submission</div>{% endif %}
+                </td>
+                <td class="font-medium text-slate-900">{{ file.name }}</td>
+                <td class="text-slate-700">{{ file.content_type }}</td>
+                <td class="text-slate-700">{{ file.size }} bytes</td>
+                <td class="text-right">
+                    <a class="row-action row-action-prominent" href="/ui/files/{{ file.pid }}"
+                       aria-label="Download {{ file.name }}">Download</a>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+
+{% include "assignments/_grading_results.html" %}
+{% endblock content %}
