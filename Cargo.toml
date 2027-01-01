@@ -6,7 +6,7 @@ rust_2024_incompatible_pat = "warn"
 [package]
 name = "grade-o-matic"
 version = "0.1.0"
-edition = "2024"
+edition = "2021"
 publish = false
 default-run = "gom-cli"
 
