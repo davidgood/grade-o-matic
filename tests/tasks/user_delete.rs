@@ -1,4 +1,4 @@
-use gom::{app::App, models::users};
+use grade_o_matic::{app::App, models::users};
 use loco_rs::{task, testing::prelude::*};
 
 use loco_rs::boot::run_task;

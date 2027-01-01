@@ -1,6 +1,6 @@
 //! The JSON API for assignments.
 use axum::http::{Method, StatusCode};
-use gom::{app::App, models::assignment_student_extensions};
+use grade_o_matic::{app::App, models::assignment_student_extensions};
 use loco_rs::testing::prelude::*;
 use serde_json::json;
 use serial_test::serial;

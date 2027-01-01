@@ -1,4 +1,4 @@
-use gom::{app::App, models::users};
+use grade_o_matic::{app::App, models::users};
 use insta::{assert_debug_snapshot, with_settings};
 use loco_rs::testing::prelude::*;
 use serial_test::serial;

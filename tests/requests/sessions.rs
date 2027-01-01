@@ -1,5 +1,5 @@
 use axum::http::StatusCode;
-use gom::{app::App, models::users};
+use grade_o_matic::{app::App, models::users};
 use loco_rs::testing::prelude::*;
 use sea_orm::IntoActiveModel;
 use serial_test::serial;

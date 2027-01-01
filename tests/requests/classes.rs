@@ -1,5 +1,5 @@
 use axum::http::{Method, StatusCode};
-use gom::{
+use grade_o_matic::{
     app::App,
     dtos::classes::ClassDto,
     models::{classes, users, UserRole},

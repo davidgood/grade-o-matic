@@ -1,9 +1,12 @@
 [workspace]
 
+[workspace.lints.rust]
+rust_2024_incompatible_pat = "warn"
+
 [package]
 name = "grade-o-matic"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 default-run = "gom-cli"
 
@@ -13,6 +16,7 @@ default-run = "gom-cli"
 loco-rs = { version = "1.4", default-features = false }
 
 [dependencies]
+dotenvy = "0.15"
 loco-rs = { workspace = true , features = ["auth", "auth_session", "cli", "with-db", "cache_inmem", "worker", "db-postgres", "compression", "generators", "mailer"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
@@ -70,3 +74,6 @@ insta = { version = "1.34", features = ["filters"] }
 # the size of target/.
 [profile.dev.package."*"]
 debug = false
+
+[lints]
+workspace = true

@@ -1,5 +1,5 @@
 use axum::http::StatusCode;
-use gom::{
+use grade_o_matic::{
     app::App,
     models::{
         assignment_student_extensions::Model as Extension,
@@ -48,7 +48,7 @@ async fn only_the_owner_or_an_admin_can_manage_a_class() {
                 email: "rival@example.com".to_string(),
                 password: "long-enough".to_string(),
                 name: "rival".to_string(),
-                role: gom::models::UserRole::Instructor,
+                role: grade_o_matic::models::UserRole::Instructor,
             },
         )
         .await

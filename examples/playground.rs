@@ -1,4 +1,4 @@
-use gom::app::App;
+use grade_o_matic::app::App;
 #[allow(unused_imports)]
 use loco_rs::{cli::playground, prelude::*};
 

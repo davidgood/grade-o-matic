@@ -1,4 +1,4 @@
-use gom::{
+use grade_o_matic::{
     app::App,
     models::{
         classes::{self, ClassParams},

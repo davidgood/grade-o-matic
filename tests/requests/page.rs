@@ -1,5 +1,5 @@
 use axum::http::StatusCode;
-use gom::app::App;
+use grade_o_matic::app::App;
 use loco_rs::testing::prelude::*;
 use serial_test::serial;
 

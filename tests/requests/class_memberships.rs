@@ -1,6 +1,6 @@
 //! The JSON API for who is in a class.
 use axum::http::{Method, StatusCode};
-use gom::app::App;
+use grade_o_matic::app::App;
 use loco_rs::testing::prelude::*;
 use serde_json::{json, Value};
 use serial_test::serial;

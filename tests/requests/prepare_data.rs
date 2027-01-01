@@ -1,5 +1,5 @@
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode};
-use gom::{
+use grade_o_matic::{
     models::users::{self, RegisterParams},
     views::auth::LoginResponse,
 };

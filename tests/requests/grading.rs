@@ -1,6 +1,6 @@
 //! Submitting to an assignment that is graded automatically.
 use axum::http::StatusCode;
-use gom::{
+use grade_o_matic::{
     app::App,
     models::{
         assignment_grading_configs::{ActiveModel, Model as Config, PythonCase, PythonSuite},

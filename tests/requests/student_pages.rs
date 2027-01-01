@@ -1,5 +1,5 @@
 use axum::http::StatusCode;
-use gom::{app::App, models::assignment_student_extensions::Model as Extension};
+use grade_o_matic::{app::App, models::assignment_student_extensions::Model as Extension};
 use loco_rs::testing::prelude::*;
 use serial_test::serial;
 

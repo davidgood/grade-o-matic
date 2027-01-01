@@ -6,7 +6,7 @@ use axum::{
     http::{Method, StatusCode},
 };
 use chrono::{Duration, Utc};
-use gom::{
+use grade_o_matic::{
     app::App,
     models::{
         assignment_attachments::Model as Attachment,
@@ -278,7 +278,7 @@ async fn files_reach_only_the_people_they_are_for() {
                 email: "rival@example.com".to_string(),
                 password: "long-enough".to_string(),
                 name: "rival".to_string(),
-                role: gom::models::UserRole::Instructor,
+                role: grade_o_matic::models::UserRole::Instructor,
             },
         )
         .await

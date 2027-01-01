@@ -1,5 +1,5 @@
 //! Grades submissions. Runs as its own process, apart from the web server:
-//! `LOCO_ENV=grader gom-cli start --worker=grading`.
+//! `LOCO_ENV=grader grade_o_matic-cli start --worker=grading`.
 use std::{collections::BTreeMap, path::Path};
 
 use loco_rs::prelude::*;
@@ -25,14 +25,14 @@ pub struct GradingWorkerArgs {
 
 #[async_trait]
 impl BackgroundWorker<GradingWorkerArgs> for GradingWorker {
-    fn build(ctx: &AppContext) -> Self {
-        Self { ctx: ctx.clone() }
-    }
-
     /// Only a worker started for this tag takes these jobs, never the one that
     /// sends mail beside the web server.
     fn tags() -> Vec<String> {
         vec!["grading".to_string()]
+    }
+
+    fn build(ctx: &AppContext) -> Self {
+        Self { ctx: ctx.clone() }
     }
 
     async fn perform(&self, args: GradingWorkerArgs) -> Result<()> {

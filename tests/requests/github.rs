@@ -12,7 +12,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
-use gom::{
+use grade_o_matic::{
     app::App,
     github::Github,
     models::{
@@ -225,7 +225,7 @@ async fn a_token_serves_only_the_instructor_who_saved_it() {
 
         // After a role change the token is out of reach.
         let demoted = users::Model {
-            role: gom::models::UserRole::Admin,
+            role: grade_o_matic::models::UserRole::Admin,
             ..user.clone()
         };
         assert!(saved_token(&ctx, &demoted).await.is_none());

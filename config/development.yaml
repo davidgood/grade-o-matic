@@ -19,11 +19,11 @@ server:
   # Port on which the server will listen. the server binding is 0.0.0.0:{PORT}
   # Every Loco app defaults to 5150, so a second one on this machine will
   # collide. Override without editing this file: `PORT=5151 cargo loco start`.
-  port: <%= get_env(name="PORT", default="5150") %>
+  port: <%= get_env(name="PORT", default=get_env(name="WEB_PORT", default="5150")) %>
   # Binding for the server (which interface to bind to)
   binding: <%= get_env(name="BINDING", default="localhost") %>
   # The UI hostname or IP address that mailers will point to.
-  host: http://localhost
+  host: '<%= get_env(name="HOST", default="http://localhost:5150") %>'
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
     static:
@@ -46,7 +46,7 @@ workers:
   #   - BackgroundAsync - Workers operate asynchronously in the background, processing tasks with async capabilities.
   mode: BackgroundAsync
 
-  
+
 
 # Mailer Configuration.
 mailer:
@@ -63,12 +63,10 @@ mailer:
     # SMTP server host. e.x localhost, smtp.gmail.com
     host: <%= get_env(name="MAILER_HOST", default="localhost") %>
     # SMTP server port
-    port: 1025
+    port: <%= get_env(name="MAILER_PORT", default="1025") %>
     # Use secure connection (SSL/TLS).
     secure: false
-    # auth:
-    #   user:
-    #   password:
+    # MAILER_USER and MAILER_PASSWORD are for the production SMTP configuration.
     # Override the SMTP hello name (default is the machine's hostname)
     # hello_name:
 
@@ -108,11 +106,11 @@ auth:
   session:
     store: database
     sign_in_path: /ui/login
-    secret: dev-only-session-secret-not-for-production
+    secret: '<%= get_env(name="SESSION_SECRET", default="dev-only-session-secret-not-for-production") %>'
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: UGJyJbajPLOXbupClfKD
+    secret: '<%= get_env(name="JWT_SECRET", default="UGJyJbajPLOXbupClfKD") %>'
     # Token expiration time in seconds
     expiration: 604800 # 7 days
     # Where to read the token from. Omitted => `Authorization: Bearer <token>`.

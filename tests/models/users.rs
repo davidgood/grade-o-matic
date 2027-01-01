@@ -1,5 +1,5 @@
 use chrono::{offset::Local, Duration};
-use gom::{
+use grade_o_matic::{
     app::App,
     models::{
         users::{self, CreateUserParams, Model, RegisterParams},
