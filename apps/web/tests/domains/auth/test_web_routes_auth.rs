@@ -938,7 +938,7 @@ fn router_with_assignments(assignment_service: Arc<FakeAssignmentService>) -> Ro
     };
 
     Router::new()
-        .merge(web_routes::<TestState>())
+        .merge(web_routes::<TestState>(Default::default()))
         .with_state(state)
 }
 
@@ -2014,4 +2014,62 @@ async fn login_submit_with_valid_csrf_reaches_auth_handler() {
     // FakeAuthService always returns WrongCredentials, so valid CSRF should pass through to auth
     // and produce UNAUTHORIZED (not FORBIDDEN).
     assert_eq!(post_response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn github_settings_require_instructor_and_csrf_and_hide_disabled_input() {
+    ensure_jwt_env();
+    let app = create_test_router();
+    let url = "/ui/instructors/settings/github";
+    let (cookie, csrf) = get_csrf_cookie_and_token(&app).await;
+    for role in [
+        UserRole::Instructor,
+        UserRole::Student,
+        UserRole::Ta,
+        UserRole::Admin,
+    ] {
+        let instructor = matches!(role, UserRole::Instructor);
+        let jwt = jwt::make_jwt_token(&instructor_owner_id(), role).unwrap();
+        let request = || {
+            Request::builder()
+                .uri(url)
+                .header(AUTHORIZATION, format!("Bearer {jwt}"))
+        };
+        let page = app
+            .clone()
+            .oneshot(request().body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        if instructor {
+            assert_eq!(page.status(), StatusCode::OK);
+            assert_eq!(page.headers()["cache-control"], "no-store");
+            let html = body_to_string(page.into_body()).await;
+            assert!(html.contains("Personal token storage is disabled"));
+            assert!(!html.contains("name=\"pat\""));
+        } else {
+            assert_eq!(page.status(), StatusCode::FORBIDDEN);
+        }
+        for token in ["invalid".to_string(), url_encode(&csrf)] {
+            let req = request()
+                .method(Method::POST)
+                .header(COOKIE, &cookie)
+                .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from(format!(
+                    "action=save&pat=never-echo-me&authenticity_token={token}"
+                )))
+                .unwrap();
+            let response = app.clone().oneshot(req).await.unwrap();
+            let expected = if instructor && token != "invalid" {
+                StatusCode::BAD_REQUEST
+            } else {
+                StatusCode::FORBIDDEN
+            };
+            assert_eq!(response.status(), expected);
+            assert!(
+                !body_to_string(response.into_body())
+                    .await
+                    .contains("never-echo-me")
+            );
+        }
+    }
 }

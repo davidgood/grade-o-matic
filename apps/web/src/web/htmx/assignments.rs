@@ -1,7 +1,7 @@
 use axum::Extension;
 use axum::extract::State;
 use axum::response::Html;
-use minijinja::context;
+use minijinja::{context, value::Serde};
 use std::sync::Arc;
 
 use crate::common::error::AppError;
@@ -21,7 +21,7 @@ pub async fn assignments_table_fragment(
     let html = render_template(
         "assignments/partials/_table.html",
         context! {
-            assignments => assignments,
+            assignments => Serde(&assignments),
             count => assignments.len(),
         },
     )?;

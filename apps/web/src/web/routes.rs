@@ -16,6 +16,7 @@ use crate::domains::file::FileServiceTrait;
 
 use super::{
     assignments::assignments_page,
+    github_settings,
     handlers::{
         admin_create_user_submit, admin_users_page, login_page, login_submit, logout,
         server_time_fragment, ui_index, ui_instructors_root_redirect,
@@ -36,7 +37,7 @@ use super::{
 };
 use crate::domains::user::{UserAssetPattern, UserServiceTrait};
 
-pub fn web_routes<S>() -> Router<S>
+pub fn web_routes<S>(credentials: github_settings::GithubCredentials) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
     Arc<dyn AuthServiceTrait>: FromRef<S>,
@@ -66,6 +67,10 @@ where
             get(assignments_table_fragment),
         )
         .route("/ui/instructors", get(ui_instructors_root_redirect))
+        .route(
+            "/ui/instructors/settings/github",
+            get(github_settings::page).post(github_settings::submit),
+        )
         .route("/ui/instructors/classes", get(instructors_page))
         .route("/ui/instructors/assignments", get(assignments_page))
         .route("/ui/instructors/classes/new", get(create_class_page))
@@ -120,6 +125,7 @@ where
             "/ui/instructors/assignments/{assignment_id}/students/{student_id}/submissions",
             get(instructor_student_submission_history_page),
         )
+        .layer(axum::Extension(credentials))
         .layer(middleware::from_fn(jwt::require_instructor_ui_access))
         .layer(middleware::from_fn(jwt::jwt_auth_web));
 

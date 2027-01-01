@@ -83,6 +83,9 @@
     <section id="grading" class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
         <h2 class="text-xl font-semibold">Grading setup</h2>
         <p class="mt-2 text-sm">Point to the instructor repository containing the starter project and tests. Saving verifies the pinned commit and paths with GitHub without downloading project files or running tests.</p>
+        {% if is_instructor %}
+        <p class="mt-2 text-sm">Using a private repository? <a href="/ui/instructors/settings/github">Manage your GitHub connection</a>.</p>
+        {% endif %}
         <form action="/ui/instructors/assignments/{{ assignment.id }}/grading" method="post" class="mt-3 space-y-3">
             <input type="hidden" name="authenticity_token" value="{{ authenticity_token }}">
             {{ field_help("github-repository", "GitHub repository", "Use the instructor repository that contains the starter project and tests. Copy its main GitHub page URL, or enter owner/repository.") }}

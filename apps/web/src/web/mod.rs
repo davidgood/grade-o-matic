@@ -5,7 +5,9 @@ use once_cell::sync::Lazy;
 use crate::common::error::AppError;
 
 pub mod assignments;
+mod github_settings;
 mod github_verification;
+pub use github_settings::GithubCredentials;
 pub mod handlers;
 
 pub mod htmx;
@@ -42,6 +44,11 @@ fn build_embedded_environment() -> Environment<'static> {
         embedded_template!("layouts/_field_help.html"),
     )
     .expect("register field help template");
+    env.add_template(
+        "github_settings.html",
+        embedded_template!("github_settings.html"),
+    )
+    .expect("register GitHub settings");
     env.add_template("index.html", embedded_template!("index.html"))
         .expect("Failed to register index.html");
     env.add_template("login.html", embedded_template!("login.html"))

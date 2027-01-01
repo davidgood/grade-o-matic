@@ -15,7 +15,7 @@ use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum_csrf::CsrfToken;
 use chrono::Utc;
-use minijinja::context;
+use minijinja::{context, value::Serde};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -74,7 +74,7 @@ pub async fn students_classes_page(
         "classes/student_index.html",
         context! {
             title => "Classes",
-            classes => classes,
+            classes => Serde(&classes),
         },
     )?;
     Ok(Html(html))
@@ -146,7 +146,7 @@ pub async fn students_assignments_page(
         "assignments/student_index.html",
         context! {
             title => "My Assignments",
-            assignments => rows,
+            assignments => Serde(&rows),
             count => rows.len(),
         },
     )?;
@@ -254,10 +254,10 @@ pub async fn student_assignment_detail_page(
         "assignments/student_detail.html",
         context! {
             title => format!("Assignment: {}", assignment.title),
-            class => class,
-            assignment => assignment,
-            submission_files => submission_files,
-            grading_results => grading_results,
+            class => Serde(&class),
+            assignment => Serde(&assignment),
+            submission_files => Serde(&submission_files),
+            grading_results => Serde(&grading_results),
             grading_enabled => grading_enabled,
             submitted => query.submitted.as_deref() == Some("1"),
             error => "",
@@ -322,9 +322,9 @@ pub async fn submit_student_assignment(
             "assignments/student_detail.html",
             context! {
                 title => format!("Assignment: {}", assignment.title),
-                class => class,
-                assignment => assignment,
-                submission_files => submission_files,
+                class => Serde(&class),
+                assignment => Serde(&assignment),
+                submission_files => Serde(&submission_files),
                 grading_enabled => grading_enabled,
                 submitted => false,
                 error => if grading_enabled { "Attach your Python files before submitting." } else { "Add code in the textarea or attach at least one file before submitting." },
@@ -342,9 +342,9 @@ pub async fn submit_student_assignment(
             "assignments/student_detail.html",
             context! {
                 title => format!("Assignment: {}", assignment.title),
-                class => class,
-                assignment => assignment,
-                submission_files => submission_files,
+                class => Serde(&class),
+                assignment => Serde(&assignment),
+                submission_files => Serde(&submission_files),
                 grading_enabled => grading_enabled,
                 submitted => false,
                 error => "This assignment is closed. The hard cutoff deadline has passed.",

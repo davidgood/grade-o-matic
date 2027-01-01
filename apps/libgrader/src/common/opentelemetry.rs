@@ -2,7 +2,7 @@
 // It configures the tracer provider, resource attributes, and integrates with tracing-subscriber.
 use opentelemetry::trace::TracerProvider;
 use opentelemetry::{KeyValue, global};
-use opentelemetry_otlp::{Protocol, WithExportConfig};
+use opentelemetry_otlp::{Protocol, SpanExporter, WithExportConfig};
 use opentelemetry_sdk::{Resource, trace::SdkTracerProvider};
 use std::{error::Error, sync::OnceLock};
 use tracing_opentelemetry::OpenTelemetryLayer;
@@ -44,17 +44,12 @@ pub fn init_traces() -> SdkTracerProvider {
         "http/protobuf" => Protocol::HttpBinary,
         other => panic!("Unsupported OTLP protocol: {}", other),
     };
-    // Create the OTLP HTTP exporter using the specified endpoint and protocol.
-    let exporter = match protocol {
-        Protocol::HttpJson | Protocol::HttpBinary => {
-            opentelemetry_otlp::HttpExporterBuilder::default()
-                .with_endpoint(otlp_endpoint)
-                .with_protocol(protocol)
-                .build_span_exporter()
-                .expect("Failed to create trace exporter")
-        }
-        _ => panic!("Unsupported OTLP protocol"),
-    };
+    let exporter = SpanExporter::builder()
+        .with_http()
+        .with_endpoint(otlp_endpoint)
+        .with_protocol(protocol)
+        .build()
+        .expect("Failed to create trace exporter");
 
     // Build and return the tracer provider with batch exporter and resource.
     SdkTracerProvider::builder()
