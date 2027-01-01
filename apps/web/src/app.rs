@@ -74,7 +74,7 @@ fn create_swagger_ui() -> SwaggerUi {
         )
 }
 
-pub fn create_router(state: AppState) -> Router {
+pub fn create_router(state: AppState, credentials: web::GithubCredentials) -> Router {
     // Build a CORS layer that applies to everyone
     let cors = CorsLayer::new()
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
@@ -133,7 +133,7 @@ pub fn create_router(state: AppState) -> Router {
         .route("/health", axum::routing::get(health_check))
         .merge(auth_router)
         .merge(protected_routes)
-        .merge(web::web_routes())
+        .merge(web::web_routes(credentials))
         .merge(create_swagger_ui())
         .merge(public_assets_routes)
         .merge(private_assets_routes)

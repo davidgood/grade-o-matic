@@ -117,9 +117,17 @@ A **Hard cutoff** blocks submissions after the applicable due time. A **Soft dea
 3. Add one mapping per line. For example, `BankAccount.cs -> src/Banking/BankAccount.cs` replaces one file. `solution/ -> src/Banking/` maps a directory and preserves paths relative to that directory.
 4. Select **Verify and save setup**. The app checks the commit, test target, and mapping destinations against GitHub before saving, then shows the effective image and mapping table.
 
-Public repositories can be verified anonymously. For private repositories, configure the web server with `GRADER_GITHUB_TOKEN` (a fine-grained GitHub token with read-only **Contents** access to the selected repositories) and `GRADER_GITHUB_CLASS_REPOSITORIES`. The latter is a JSON object mapping class UUIDs to arrays of authorized `owner/repository` names. The web app sends the token only for those class and repository pairs. Keep it out of source control and the grading worker environment.
-
 GitHub verification reads commit and tree metadata. A setup saved before this check was introduced remains pending until it is verified and saved again. Verification needs a complete GitHub tree and does not check Docker image availability or queue grading jobs.
+
+### Private GitHub repositories
+
+**Server setup**. From the repository root, run `sqlx migrate run --source apps/web/migrations`. Generate a 32-byte key once with `openssl rand -base64 32`. Store the result as `GRADER_GITHUB_ENCRYPTION_KEY` in the web service's secret manager or web-only environment, then restart the web service. Use HTTPS for the instructor UI. Keep the key out of source control, database backups, shared dotenv files and grading workers.
+
+All web instances must share the same persistent key. Without it, personal token storage is disabled. A malformed key prevents startup. If the key is lost or replaced, instructors must reconnect unless the old key is restored. The web server encrypts tokens with AES-256-GCM and binds each token to the instructor's user ID.
+
+**Instructor setup**. Open **Instructors → GitHub Integration**. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with your organization as resource owner, select the assignment repositories and grant **Contents** read-only access. The organization may require approval. Paste the token and select **Verify and Save Token**. **Test Connection** checks your GitHub identity. Saving grading setup checks access to the selected repository. Removing a saved token deletes the local copy. Revoke it separately on GitHub.
+
+Verification uses only the signed-in instructor's personal token when present. If GitHub rejects it, replace or remove it. Without a personal token, the web app uses `GRADER_GITHUB_TOKEN` only for pairs listed in `GRADER_GITHUB_CLASS_REPOSITORIES`, a JSON object mapping class UUIDs to arrays of authorized `owner/repository` names. Other repositories are checked anonymously.
 
 ## Frontend styles (SCSS)
 

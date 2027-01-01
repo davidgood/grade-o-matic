@@ -35,8 +35,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     let config = Config::from_env()?;
     let pool = setup_database(&config).await?;
-    let state = build_app_state(pool, config.clone());
-    let app = create_router(state);
+    let state = build_app_state(pool.clone(), config.clone());
+    let app = create_router(
+        state,
+        grade_o_matic_web::web::GithubCredentials::from_env(pool)?,
+    );
 
     let addr = format!("{}:{}", config.service_host, config.service_port);
 

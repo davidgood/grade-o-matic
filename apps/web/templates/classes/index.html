@@ -5,6 +5,9 @@
         <h1>Classes</h1>
     </div>
     <div class="page-actions">
+        {% if is_instructor %}
+        <a class="btn-outline theme-secondary" href="/ui/instructors/settings/github">GitHub Integration</a>
+        {% endif %}
         <a class="btn-outline theme-secondary" href="/">Back to Home</a>
         {% if current_user is defined and current_user.role == "admin" %}
         <a href="/ui/instructors/classes/new" class="btn-solid theme-primary">Create New Class</a>

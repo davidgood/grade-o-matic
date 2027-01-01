@@ -2,6 +2,7 @@ use axum::Extension;
 use axum::extract::State;
 use axum::response::Html;
 use minijinja::context;
+use minijinja::value::Serde;
 use std::sync::Arc;
 
 use super::render_template;
@@ -21,7 +22,7 @@ pub async fn assignments_page(
         "assignments/index.html",
         context! {
             title => "Assignments",
-            assignments => assignments,
+            assignments => Serde(&assignments),
             count => assignments.len(),
         },
     )?;

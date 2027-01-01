@@ -1,36 +1,17 @@
 use argon2::{
     Argon2,
-    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
+    password_hash::{PasswordHasher, PasswordVerifier},
 };
 
-/// Hash the provided password using Argon2.
-pub fn hash_password(password: &str) -> Result<String, argon2::Error> {
-    let salt = SaltString::generate(&mut OsRng);
-
-    // Argon2 with default params (Argon2id v19)
-    let argon2 = Argon2::default();
-
-    // Hash password to PHC string ($argon2id$v=19$...)
-    let hash_password = argon2
-        .hash_password(password.as_bytes(), &salt)
-        .map_err(|e| {
-            tracing::error!("Error hashing password: {}", e);
-            argon2::Error::AlgorithmInvalid
-        })?;
-
-    Ok(hash_password.to_string())
+/// Hash a password with Argon2id and a fresh random salt.
+pub fn hash_password(password: &str) -> argon2::password_hash::Result<String> {
+    let hash = Argon2::default().hash_password(password.as_bytes())?;
+    Ok(hash.to_string())
 }
 
-/// Verify that a password matches the provided çå.
+/// Verify a password against a PHC string, rejecting malformed hashes.
 pub fn verify_password(password_hash: &str, password: &str) -> bool {
-    let parsed_hash = match PasswordHash::new(password_hash) {
-        Ok(hash) => hash,
-        Err(e) => {
-            tracing::error!("Error hashing password: {}", e);
-            return false;
-        }
-    };
     Argon2::default()
-        .verify_password(password.as_bytes(), &parsed_hash)
+        .verify_password(password.as_bytes(), password_hash)
         .is_ok()
 }

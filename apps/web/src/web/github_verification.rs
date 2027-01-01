@@ -32,15 +32,38 @@ struct TreeEntry {
     mode: String,
 }
 
-pub async fn verify(class_id: Uuid, setup: &RepositorySetup) -> Result<(), AppError> {
-    let client = Client::builder()
+fn client() -> Result<Client, AppError> {
+    Client::builder()
         .https_only(true)
         .redirect(Policy::none())
         .user_agent("Grade-O-Matic")
         .timeout(Duration::from_secs(8))
         .build()
-        .map_err(|_| AppError::InternalError)?;
-    let token = repository_token(class_id, &setup.github_repository)?;
+        .map_err(|_| AppError::InternalError)
+}
+
+pub(super) async fn authenticated_login(token: &str) -> Result<String, AppError> {
+    #[derive(Deserialize)]
+    struct Account {
+        login: String,
+    }
+    let account: Account = get(&client()?, "https://api.github.com/user", Some(token)).await?;
+    Ok(account.login)
+}
+
+pub async fn verify(
+    class_id: Uuid,
+    setup: &RepositorySetup,
+    personal: Option<&str>,
+) -> Result<(), AppError> {
+    let client = client()?;
+    // Never retry a rejected personal credential using a server credential.
+    let fallback = if personal.is_none() {
+        repository_token(class_id, &setup.github_repository)?
+    } else {
+        None
+    };
+    let token = personal.or(fallback.as_deref());
     let base = format!(
         "https://api.github.com/repos/{}/git",
         setup.github_repository
@@ -48,7 +71,7 @@ pub async fn verify(class_id: Uuid, setup: &RepositorySetup) -> Result<(), AppEr
     let commit: GitCommit = get(
         &client,
         &format!("{base}/commits/{}", setup.commit_sha),
-        token.as_deref(),
+        token,
     )
     .await?;
     if commit.sha != setup.commit_sha
@@ -60,7 +83,7 @@ pub async fn verify(class_id: Uuid, setup: &RepositorySetup) -> Result<(), AppEr
     let tree: GitTree = get(
         &client,
         &format!("{base}/trees/{}?recursive=1", commit.tree.sha),
-        token.as_deref(),
+        token,
     )
     .await?;
     verify_paths(setup, tree)
@@ -109,7 +132,12 @@ async fn get<T: DeserializeOwned>(
                 "GitHub could not find this repository or commit with the configured access. Check the SHA and private repository access.",
             ));
         }
-        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS => {
+        StatusCode::UNAUTHORIZED => {
+            return Err(invalid(
+                "GitHub rejected the token. Check whether it expired or was revoked.",
+            ));
+        }
+        StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS => {
             return Err(invalid(
                 "GitHub denied or rate-limited verification. Check repository access or try again later.",
             ));

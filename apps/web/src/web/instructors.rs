@@ -7,7 +7,7 @@ use axum::{
 };
 use axum_csrf::CsrfToken;
 use chrono::{DateTime, NaiveDateTime, Utc};
-use minijinja::context;
+use minijinja::{context, value::Serde};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -162,7 +162,8 @@ pub async fn instructors_page(
         "classes/index.html",
         context! {
             title => "Instructors",
-            classes => owned_classes,
+            is_instructor => matches!(claims.user_role, UserRole::Instructor),
+            classes => Serde(owned_classes),
         },
     )?;
     Ok(Html(html))
@@ -218,8 +219,8 @@ pub async fn instructor_class_detail_page(
         .filter_map(|membership| {
             user_by_id.get(&membership.user_id).map(|user| {
                 context! {
-                    membership_id => membership.id,
-                    user_id => user.id,
+                    membership_id => Serde(membership.id),
+                    user_id => Serde(user.id),
                     username => user.username.clone(),
                     email => user.email.clone(),
                     role => format!("{:?}", membership.role).to_lowercase(),
@@ -235,7 +236,7 @@ pub async fn instructor_class_detail_page(
         .filter(|user| !enrolled_user_ids.contains(&user.id))
         .map(|user| {
             context! {
-                id => user.id,
+                id => Serde(user.id),
                 username => user.username,
                 email => user.email,
             }
@@ -246,8 +247,8 @@ pub async fn instructor_class_detail_page(
         "classes/class_detail.html",
         context! {
             title => class.title.clone(),
-            class => class,
-            assignments => assignments,
+            class => Serde(class),
+            assignments => Serde(assignments),
             can_create_assignment => matches!(claims.user_role, UserRole::Instructor | UserRole::Admin),
             roster_members => roster_members,
             available_students => available_students,
@@ -274,7 +275,7 @@ pub async fn create_class_page(
         context! {
             title => "Create Class",
             error => "",
-            class => None::<crate::domains::classes::dto::class_dto::ClassDto>,
+            class => Serde(None::<ClassDto>),
             form_action => "/ui/instructors/classes/new",
             title_value => "",
             term_value => "",
@@ -427,7 +428,7 @@ pub async fn edit_class_page(
             title => "Edit Class",
             class_docker_image => assignment_service.class_docker_image(class_id).await?,
             error => "",
-            class => class,
+            class => Serde(&class),
             form_action => format!("/ui/instructors/classes/{class_id}/edit"),
             title_value => "",
             term_value => "",
@@ -591,7 +592,7 @@ pub async fn edit_class_submit(
             context! {
                 title => "Edit Class",
                 error => "Title is required.",
-                class => existing,
+                class => Serde(&existing),
                 form_action => format!("/ui/instructors/classes/{class_id}/edit"),
                 title_value => title,
                 term_value => term_value,
@@ -634,7 +635,7 @@ pub async fn edit_class_submit(
                 context! {
                     title => "Edit Class",
                     error => err.to_string(),
-                    class => existing,
+                    class => Serde(&existing),
                     form_action => format!("/ui/instructors/classes/{class_id}/edit"),
                     title_value => "",
                     term_value => term_value,
@@ -670,8 +671,8 @@ fn render_new_assignment(
         "assignments/create_assignment.html",
         context! {
             title => "Create Assignment",
-            class => class,
-            assignment => None::<Uuid>,
+            class => Serde(class),
+            assignment => Serde(None::<Uuid>),
             form_action => format!("/ui/instructors/classes/{}/assignments/new", class.id),
             title_value => form.map(|f| f.title.as_str()).unwrap_or_default(),
             description_value => form.and_then(|f| f.description.as_deref()).unwrap_or_default(),
@@ -806,24 +807,25 @@ pub async fn edit_assignment_page(
     let html = render_template(
         "assignments/create_assignment.html",
         context! {
-            repository_setup => repository_setup,
+            repository_setup => Serde(&repository_setup),
             class_docker_image => class_docker_image,
             mapping_text => mapping_text,
             title => "Edit Assignment",
+            is_instructor => matches!(claims.user_role, UserRole::Instructor),
             error => "",
-            assignment => assignment,
-            class => class,
-            attachments => assignment_service.list_attachments(assignment_id).await?,
-            roster_members => roster_members,
+            assignment => Serde(&assignment),
+            class => Serde(&class),
+            attachments => Serde(assignment_service.list_attachments(assignment_id).await?),
+            roster_members => Serde(&roster_members),
             upload_message => "",
             upload_error => "",
             form_action => format!("/ui/instructors/assignments/{assignment_id}/edit"),
             title_value => assignment.title.clone(),
             description_value => assignment.description.clone(),
-            due_at_value => assignment.due_at,
-            deadline_type_value => assignment.deadline_type,
+            due_at_value => Serde(assignment.due_at),
+            deadline_type_value => Serde(assignment.deadline_type),
             points_value => assignment.points,
-            default_due_at => assignment.due_at,
+            default_due_at => Serde(assignment.due_at),
             authenticity_token => authenticity_token,
         },
     )?;
@@ -846,6 +848,7 @@ pub async fn save_assignment_repository_setup(
     State(class_service): State<Arc<dyn ClassServiceTrait>>,
     Extension(claims): Extension<Claims>,
     token: CsrfToken,
+    Extension(credentials): Extension<super::GithubCredentials>,
     Form(form): Form<RepositorySetupForm>,
 ) -> Result<Redirect, AppError> {
     if token.verify(&form.authenticity_token).is_err() {
@@ -860,7 +863,9 @@ pub async fn save_assignment_repository_setup(
         &form.test_target,
         &form.file_mappings,
     )?;
-    super::github_verification::verify(class_id, &setup).await?;
+    let personal = credentials.token_for(&claims).await?;
+    super::github_verification::verify(class_id, &setup, personal.as_deref().map(String::as_str))
+        .await?;
     setup.verified_at = Some(Utc::now());
     assignment_service
         .save_repository_setup(assignment_id, setup)
@@ -960,14 +965,14 @@ pub async fn instructor_student_submission_history_page(
         "assignments/instructor_submission_history.html",
         context! {
             title => format!("Submission History: {}", assignment.title),
-            class => class,
-            assignment => assignment,
-            student => student,
-            grading_results => grading_results,
-            submissions => submissions,
-            default_due_at => assignment.due_at,
-            effective_due_at => assignment.effective_due_at.or(assignment.due_at),
-            extension_due_at => assignment.extension_due_at,
+            class => Serde(&class),
+            assignment => Serde(&assignment),
+            student => Serde(&student),
+            grading_results => Serde(&grading_results),
+            submissions => Serde(&submissions),
+            default_due_at => Serde(assignment.due_at),
+            effective_due_at => Serde(assignment.effective_due_at.or(assignment.due_at)),
+            extension_due_at => Serde(assignment.extension_due_at),
         },
     )?;
     Ok(Html(html))
@@ -1030,9 +1035,9 @@ pub async fn edit_assignment_submit(
             context! {
                 title => "Edit Assignment",
                 error => "Title is required.",
-                assignment => assignment,
-                class => existing,
-                attachments => attachments.clone(),
+                assignment => Serde(&assignment),
+                class => Serde(&existing),
+                attachments => Serde(&attachments),
                 upload_message => "",
                 upload_error => "",
                 form_action => format!("/ui/instructors/assignments/{assignment_id}/edit"),
@@ -1041,8 +1046,8 @@ pub async fn edit_assignment_submit(
                 due_at_value => due_at_value,
                 deadline_type_value => deadline_type_value,
                 points_value => points,
-                default_due_at => assignment.due_at,
-                roster_members => roster_members.clone(),
+                default_due_at => Serde(assignment.due_at),
+                roster_members => Serde(&roster_members),
                 authenticity_token => token.authenticity_token().unwrap_or_default(),
             },
         )?;
@@ -1082,9 +1087,9 @@ pub async fn edit_assignment_submit(
                 context! {
                     title => "Edit Assignment",
                     error => err.to_string(),
-                    assignment => assignment,
-                    class => existing,
-                    attachments => attachments,
+                    assignment => Serde(&assignment),
+                    class => Serde(&existing),
+                    attachments => Serde(&attachments),
                     upload_message => "",
                     upload_error => "",
                     form_action => format!("/ui/instructors/assignments/{assignment_id}/edit"),
@@ -1093,8 +1098,8 @@ pub async fn edit_assignment_submit(
                     deadline_type_value => deadline_type_value,
                     description_value => description_value,
                     points_value => points,
-                    default_due_at => assignment.due_at,
-                    roster_members => roster_members,
+                    default_due_at => Serde(assignment.due_at),
+                    roster_members => Serde(&roster_members),
                     authenticity_token => token.authenticity_token().unwrap_or_default(),
                 },
             )?;
@@ -1252,8 +1257,8 @@ pub async fn upload_assignment_attachments(
         let panel = render_template(
             "assignments/partials/_attachments_panel.html",
             context! {
-                assignment => assignment,
-                attachments => deps.assignment_service.list_attachments(assignment_id).await?,
+                assignment => Serde(&assignment),
+                attachments => Serde(deps.assignment_service.list_attachments(assignment_id).await?),
                 authenticity_token => token.authenticity_token().unwrap_or_default(),
                 upload_message => "",
                 upload_error => "Please choose at least one file.",
@@ -1281,8 +1286,8 @@ pub async fn upload_assignment_attachments(
                 let panel = render_template(
                     "assignments/partials/_attachments_panel.html",
                     context! {
-                        assignment => assignment,
-                        attachments => deps.assignment_service.list_attachments(assignment_id).await?,
+                        assignment => Serde(&assignment),
+                        attachments => Serde(deps.assignment_service.list_attachments(assignment_id).await?),
                         authenticity_token => token.authenticity_token().unwrap_or_default(),
                         upload_message => "",
                         upload_error => err.to_string(),
@@ -1301,8 +1306,8 @@ pub async fn upload_assignment_attachments(
     let panel = render_template(
         "assignments/partials/_attachments_panel.html",
         context! {
-            assignment => assignment,
-            attachments => deps.assignment_service.list_attachments(assignment_id).await?,
+            assignment => Serde(&assignment),
+            attachments => Serde(deps.assignment_service.list_attachments(assignment_id).await?),
             authenticity_token => token.authenticity_token().unwrap_or_default(),
             upload_message => format!("Uploaded {} file(s).", upload_count),
             upload_error => "",
