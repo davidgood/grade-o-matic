@@ -6,17 +6,17 @@
     </div>
     <div class="page-actions">
         <a class="btn-outline theme-secondary" href="/ui/instructors/classes">Back to Classes</a>
-        <div class="tooltip-anchor" x-data="{ hovered: false, focused: false, dismissed: false }"
-             @mouseenter="hovered = true; dismissed = false" @mouseleave="hovered = false"
-             @keydown.escape.window="dismissed = true">
+        <div class="tooltip-anchor" x-data="{ hovered: false, focused: false }"
+             @mouseenter="hovered = true" @mouseleave="hovered = false"
+             @keydown.escape.window="hovered = focused = false">
             <button type="button" class="btn-solid theme-primary" aria-describedby="refresh-help"
-                    @focus="focused = true; dismissed = false" @blur="focused = false"
+                    @focus="focused = true" @blur="focused = false"
                     hx-get="/ui/instructors/fragments/assignments/table"
                     hx-target="#assignments-table" hx-swap="innerHTML">
                 Refresh Table
             </button>
-            <span class="app-tooltip" id="refresh-help" role="tooltip" x-cloak
-                  x-show="(hovered || focused) && !dismissed">Checks for updates to this list.</span>
+            <span class="app-tooltip" id="refresh-help" role="tooltip" hidden
+                  :hidden="!(hovered || focused)">Checks for updates to this list.</span>
         </div>
     </div>
 </header>

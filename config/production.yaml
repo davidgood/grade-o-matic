@@ -50,6 +50,12 @@ server:
     # Refuses cross-site form posts (Rails' protect_from_forgery).
     forgery_protection:
       enable: true
+    remote_ip:
+      enable: true
+    compression:
+      enable: true
+    secure_headers:
+      enable: true
 
 # Worker Configuration
 workers:
@@ -69,7 +75,7 @@ queue:
   reaper:
     age_minutes: 15
 
-  
+
 
 # Mailer Configuration.
 mailer:
